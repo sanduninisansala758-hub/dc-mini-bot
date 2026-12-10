@@ -17,8 +17,8 @@ const PORT = process.env.PORT || 3000;
 
 const SESSIONS_ROOT = path.join(__dirname, "sessions");
 const STATE_FILE = path.join(__dirname, "bot-state.json");
+const APK_FILE = path.join(__dirname, "public", "dc-mini-bot.apk");
 const GROUP_LINK = "https://chat.whatsapp.com/Jk1R7GckPptJ0gbcjx6NPf?s=cl&p=a&iam=2";
-const APK_URL = process.env.APK_DOWNLOAD_URL || "https://dc-mini-bot.web.app/dc-mini-bot.apk";
 
 app.use(cors());
 app.use(express.json());
@@ -32,26 +32,27 @@ const COMMAND_CATEGORIES = [
   {
     category: "Main & Info",
     items: [
-      { cmd: "menu", desc: "Show categorized command list" },
+      { cmd: "menu", desc: "Show full categorized command menu" },
       { cmd: "alive", desc: "Check DC MINI BOT 0.0 live status" },
-      { cmd: "ping", desc: "Check response speed & latency" },
-      { cmd: "owner", desc: "Owner DC DILA & developer contact" },
+      { cmd: "ping", desc: "Check bot response latency" },
+      { cmd: "owner", desc: "Owner DC DILA & developer details" },
       { cmd: "group", desc: "Official WhatsApp community group link" }
     ]
   },
   {
-    category: "Media & ViewOnce",
+    category: "Media & Profile Tools",
     items: [
-      { cmd: "vv", desc: "Unlock & resend reply View-Once photo/video/audio" },
-      { cmd: "film", desc: "Search & get film/movie details (e.g. .film Inception)" },
+      { cmd: "pp", desc: "Download WhatsApp profile photo (reply / @user / number)" },
+      { cmd: "vv", desc: "Unlock & resend replied View-Once photo/video/audio" },
+      { cmd: "film", desc: "Search movie/film info (e.g. .film Interstellar)" },
       { cmd: "ytmp4", desc: "Request video media info/link" }
     ]
   },
   {
-    category: "Group Tools",
+    category: "Group Management",
     items: [
-      { cmd: "tagall", desc: "Mention all members in a group" },
-      { cmd: "kick", desc: "Remove mentioned/replied member (Admin)" }
+      { cmd: "tagall", desc: "Mention all members in a WhatsApp group" },
+      { cmd: "kick", desc: "Remove mentioned or replied member (Admin)" }
     ]
   }
 ];
@@ -88,22 +89,19 @@ function getTextFromMessage(msg) {
   ).trim();
 }
 
-function unwrapViewOnce(msg) {
-  const m = msg?.message;
-  if (!m) return null;
-  const inner =
-    m.viewOnceMessage?.message ||
-    m.viewOnceMessageV2?.message ||
-    m.viewOnceMessageV2Extension?.message ||
-    m;
+function resolveTargetJid(msg, argText, defaultFrom) {
+  const ctx = msg?.message?.extendedTextMessage?.contextInfo;
+  if (ctx?.mentionedJid?.[0]) return ctx.mentionedJid[0];
+  if (ctx?.participant) return ctx.participant;
 
-  if (inner?.imageMessage) return { kind: "image", content: inner.imageMessage };
-  if (inner?.videoMessage) return { kind: "video", content: inner.videoMessage };
-  if (inner?.audioMessage) return { kind: "audio", content: inner.audioMessage };
-  return null;
+  const digits = cleanPhone(argText);
+  if (digits && digits.length >= 8) {
+    return `${digits}@s.whatsapp.net`;
+  }
+  return defaultFrom;
 }
 
-async function extractQuotedViewOnce(sock, msg) {
+async function extractQuotedViewOnce(msg) {
   const ctx = msg?.message?.extendedTextMessage?.contextInfo;
   const quoted = ctx?.quotedMessage;
   if (!quoted) return null;
@@ -195,22 +193,22 @@ async function fetchFilmInfo(query) {
     runtime: "N/A",
     genre: "Film Query",
     imdbRating: "N/A",
-    plot: `Requested film: *${q}*. Try a specific movie title or check streaming platforms.`,
+    plot: `Requested film: *${q}*. Try another movie title.`,
     poster: null
   };
 }
 
 function buildMenuText() {
   let out =
-    "✨ *DC MINI BOT 0.0 — MENU* ✨\n" +
+    "✦ *DC MINI BOT 0.0 — COMMAND MENU* ✦\n" +
     "👑 *Owner:* DC DILA\n" +
     "🛠 *Dev:* +94 76 552 9447\n" +
     `👥 *Group:* ${GROUP_LINK}\n\n`;
 
   for (const cat of COMMAND_CATEGORIES) {
-    out += `📂 *${cat.category}*\n`;
+    out += `◆ *${cat.category}*\n`;
     for (const item of cat.items) {
-      out += `  ▸ *.${item.cmd}* — ${item.desc}\n`;
+      out += `   • *.${item.cmd}* — ${item.desc}\n`;
     }
     out += "\n";
   }
@@ -250,10 +248,7 @@ async function startBotSession(phoneNumber, requestPairing = false) {
   };
   activeSessions.set(phone, record);
 
-  dbState.sessionsMeta[phone] = {
-    phone,
-    updatedAt: Date.now()
-  };
+  dbState.sessionsMeta[phone] = { phone, updatedAt: Date.now() };
   saveState(dbState);
 
   sock.ev.on("creds.update", saveCreds);
@@ -268,11 +263,11 @@ async function startBotSession(phoneNumber, requestPairing = false) {
         try {
           await sock.sendMessage(sock.user.id, {
             text:
-              "🚀 *DC MINI BOT 0.0* Connected!\n\n" +
+              "⚡ *DC MINI BOT 0.0* Connected!\n\n" +
               "👑 *Owner:* DC DILA\n" +
               "🛠 *Dev:* +94 76 552 9447\n" +
               `👥 *Group:* ${GROUP_LINK}\n\n` +
-              "Type *.menu* to explore all commands."
+              "Type *.menu* to view all commands."
           });
         } catch (_) {}
       }
@@ -296,13 +291,12 @@ async function startBotSession(phoneNumber, requestPairing = false) {
     const text = getTextFromMessage(msg);
     if (!from) return;
 
-    // Optional auto-greeting on "hi"
     if (text && !text.startsWith(".")) {
       if (text.toLowerCase() === "hi" || text.toLowerCase() === "hello") {
         await sock.sendMessage(from, {
           text:
             "👋 Hello! *DC MINI BOT 0.0* is online.\n" +
-            "Send *.menu* to view commands or join our group:\n" +
+            "Send *.menu* for commands or join:\n" +
             GROUP_LINK
         });
       }
@@ -328,26 +322,54 @@ async function startBotSession(phoneNumber, requestPairing = false) {
     } else if (cmd === "ping") {
       const start = Date.now();
       await sock.sendMessage(from, {
-        text: `🏓 *Pong!* DC MINI BOT 0.0 latency: *${Date.now() - start}ms*`
+        text: `🏓 *Pong!* DC MINI BOT 0.0 speed: *${Date.now() - start}ms*`
       });
     } else if (cmd === "owner") {
       await sock.sendMessage(from, {
         text:
-          "👑 *Bot Name:* DC MINI BOT 0.0\n" +
+          "👑 *Bot:* DC MINI BOT 0.0\n" +
           "🙋 *Owner:* DC DILA\n" +
           "📞 *Developer:* +94 76 552 9447\n" +
-          `👥 *Community Group:* ${GROUP_LINK}`
+          `👥 *Group:* ${GROUP_LINK}`
       });
     } else if (cmd === "group") {
       await sock.sendMessage(from, {
         text: `👥 *DC MINI BOT Official Group:*\n${GROUP_LINK}`
       });
+    } else if (cmd === "pp") {
+      try {
+        const targetJid = resolveTargetJid(msg, argText, from);
+        let ppUrl = null;
+        try {
+          ppUrl = await sock.profilePictureUrl(targetJid, "image");
+        } catch (_) {}
+
+        if (!ppUrl) {
+          await sock.sendMessage(from, {
+            text: `🖼️ Profile photo not found or private for *${targetJid.split("@")[0]}*.`
+          });
+          return;
+        }
+
+        await sock.sendMessage(from, {
+          image: { url: ppUrl },
+          caption:
+            `🖼️ *WhatsApp Profile Photo (.pp)*\n` +
+            `👤 *Target:* @${targetJid.split("@")[0]}\n` +
+            `✨ *DC MINI BOT 0.0*`,
+          mentions: targetJid.endsWith("@s.whatsapp.net") ? [targetJid] : []
+        });
+      } catch (e) {
+        await sock.sendMessage(from, {
+          text: `❌ Could not fetch profile photo: ${e.message || "Error"}`
+        });
+      }
     } else if (cmd === "vv") {
       try {
-        const media = await extractQuotedViewOnce(sock, msg);
+        const media = await extractQuotedViewOnce(msg);
         if (!media) {
           await sock.sendMessage(from, {
-            text: "⚠️ Please *reply* to a *View-Once* photo, video, or voice/audio message with *.vv*"
+            text: "⚠️ Reply to a *View-Once* photo, video, or voice/audio message with *.vv*"
           });
           return;
         }
@@ -376,7 +398,7 @@ async function startBotSession(phoneNumber, requestPairing = false) {
     } else if (cmd === "film") {
       if (!argText) {
         await sock.sendMessage(from, {
-          text: "🎬 Usage: *.film <movie name>*\nExample: *.film Avatar*"
+          text: "🎬 Usage: *.film <movie name>*\nExample: *.film Inception*"
         });
         return;
       }
@@ -407,7 +429,7 @@ async function startBotSession(phoneNumber, requestPairing = false) {
       const mentions = participants.map((p) => p.id);
       const body =
         `📣 *TAG ALL — DC MINI BOT 0.0*\n` +
-        (argText ? `💬 *Message:* ${argText}\n\n` : "\n") +
+        (argText ? `💬 *Note:* ${argText}\n\n` : "\n") +
         mentions.map((jid) => `• @${jid.split("@")[0]}`).join("\n");
       await sock.sendMessage(from, { text: body, mentions });
     } else if (cmd === "kick") {
@@ -418,7 +440,7 @@ async function startBotSession(phoneNumber, requestPairing = false) {
       const ctx = msg?.message?.extendedTextMessage?.contextInfo;
       const target = ctx?.mentionedJid?.[0] || ctx?.participant;
       if (!target) {
-        await sock.sendMessage(from, { text: "⚠️ Mention or reply to a member to kick. Example: *.kick @user*" });
+        await sock.sendMessage(from, { text: "⚠️ Mention or reply to a user to kick. Example: *.kick @user*" });
         return;
       }
       await sock.groupParticipantsUpdate(from, [target], "remove");
@@ -452,7 +474,7 @@ app.get("/", (_req, res) => {
     owner: "DC DILA",
     developer: "94765529447",
     groupLink: GROUP_LINK,
-    apkUrl: APK_URL,
+    apkAvailable: fs.existsSync(APK_FILE),
     status: "online"
   });
 });
@@ -466,7 +488,7 @@ app.get("/api/menu", (_req, res) => {
     owner: "DC DILA",
     developer: "+94 76 552 9447",
     groupLink: GROUP_LINK,
-    apkUrl: APK_URL,
+    apkAvailable: fs.existsSync(APK_FILE),
     categories: COMMAND_CATEGORIES
   });
 });
