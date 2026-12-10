@@ -477,7 +477,7 @@
     const googleProvider = new GoogleAuthProvider();
 
     // If your Baileys Node.js server runs on a separate VPS/domain, set its URL here (e.g. "https://bot.yourdomain.com")
-    const API_BASE = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1" ? "" : "http://localhost:3000";
+    const API_BASE = "https://dc-mini-bot-production.up.railway.app";
 
     const ALL_COMMANDS = [
       { id: "ping", label: ".ping (Basic)" },
