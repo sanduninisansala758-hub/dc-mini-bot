@@ -251,6 +251,13 @@ const cleanPhone = (num) => {
   return d;
 };
 
+const extractPhoneFromJid = (jid) => {
+  if (!jid || typeof jid !== "string") return "";
+  if (jid.endsWith("@lid")) return "";
+  const base = jid.split("@")[0].split(":")[0];
+  return cleanPhone(base);
+};
+
 function getConnectedSockets() {
   const list = [];
   for (const rec of activeSessions.values()) {
@@ -300,7 +307,7 @@ async function handleAntiLinkInGroup(sock, msg, chatJid, text, isFromLinkedAccou
   if (!dbState.antiLinkEnabled) return false;
   if (!chatJid?.endsWith("@g.us")) return false;
   if (isFromLinkedAccount) return false;
-  if (OWNER_PHONE && senderDigits === OWNER_PHONE) return false;
+  if (OWNER_PHONE && senderDigits && senderDigits === OWNER_PHONE) return false;
   if (!containsLink(text)) return false;
 
   try {
@@ -751,16 +758,15 @@ function serializeSessionsStatus() {
     if (!clean) continue;
     const rec = activeSessions.get(clean);
     const meta = dbState.sessionsMeta?.[ph] || dbState.sessionsMeta?.[clean] || {};
-    const enabled = rec ? rec.enabled !== false : meta.enabled !== false;
-    const status = !enabled ? "off" : rec?.status || meta.status || "offline";
-    const onlineSince =
-      enabled && status === "connected" ? rec?.onlineSince || meta.onlineSince || Date.now() : null;
-    const reason = !enabled
-      ? "Turned OFF"
-      : rec?.lastReason || meta.lastReason || (status === "connected" ? "Active session" : "Logged out (401) — re-pair needed");
+    const status = rec?.status || meta.status || "disconnected";
+    const isActive = status === "connected";
+    const onlineSince = isActive ? rec?.onlineSince || meta.onlineSince || Date.now() : null;
+    const reason = isActive
+      ? "Active"
+      : rec?.lastReason || meta.lastReason || "Disconnected";
     list.push({
       phone: clean,
-      enabled,
+      active: isActive,
       status,
       reason,
       onlineSince,
@@ -770,35 +776,18 @@ function serializeSessionsStatus() {
   return list.sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
-async function stopBotSession(phoneNumber, reason = "Turned OFF") {
+async function removeBotSession(phoneNumber) {
   const phone = cleanPhone(phoneNumber);
   const rec = activeSessions.get(phone);
   if (rec) {
     rec.enabled = false;
-    rec.status = "off";
-    rec.lastReason = reason;
+    rec.status = "disconnected";
+    rec.lastReason = "Removed by admin";
     rec.onlineSince = null;
-    rec.updatedAt = Date.now();
     try {
-      rec.sock?.end?.(new Error(reason));
+      rec.sock?.end?.(new Error("Removed by admin"));
     } catch (_) {}
   }
-  dbState.sessionsMeta[phone] = {
-    ...(dbState.sessionsMeta[phone] || {}),
-    phone,
-    enabled: false,
-    status: "off",
-    lastReason: reason,
-    onlineSince: null,
-    updatedAt: Date.now()
-  };
-  saveState(dbState);
-  return { phone, enabled: false, status: "off", reason, onlineSince: null };
-}
-
-async function removeBotSession(phoneNumber) {
-  const phone = cleanPhone(phoneNumber);
-  await stopBotSession(phone, "Removed by admin");
   activeSessions.delete(phone);
   delete dbState.sessionsMeta[phone];
   delete dbState.sessionsMeta[`0${phone}`];
@@ -864,7 +853,7 @@ async function startBotSession(phoneNumber, requestPairing = false) {
     const { connection, lastDisconnect } = update;
     if (connection === "open") {
       record.status = "connected";
-      record.lastReason = "Connected & active";
+      record.lastReason = "Active";
       record.pairingCode = null;
       if (!record.onlineSince) record.onlineSince = Date.now();
       record.updatedAt = Date.now();
@@ -887,12 +876,7 @@ async function startBotSession(phoneNumber, requestPairing = false) {
         } catch (_) {}
       }
     } else if (connection === "close") {
-      if (record.enabled === false) {
-        record.status = "off";
-        record.lastReason = "Turned OFF";
-        record.onlineSince = null;
-        return;
-      }
+      if (record.enabled === false) return;
       const code = lastDisconnect?.error?.output?.statusCode;
       const isLoggedOut401 = code === DisconnectReason.loggedOut || code === 401;
 
@@ -915,7 +899,7 @@ async function startBotSession(phoneNumber, requestPairing = false) {
       }
 
       record.status = "disconnected";
-      record.lastReason = `Closed (${code || "network"})`;
+      record.lastReason = `Disconnected (${code || "network"})`;
       record.onlineSince = null;
       record.updatedAt = Date.now();
       dbState.sessionsMeta[phone] = {
@@ -954,7 +938,7 @@ async function startBotSession(phoneNumber, requestPairing = false) {
     }
 
     const isFromLinkedAccount = Boolean(msg.key?.fromMe);
-    const senderDigits = cleanPhone(msg.key?.participant || msg.key?.remoteJid || "");
+    const senderDigits = extractPhoneFromJid(msg.key?.participant || msg.key?.remoteJid || "");
 
     const text = getTextFromMessage(msg);
     if (!from || !text) return;
@@ -962,55 +946,59 @@ async function startBotSession(phoneNumber, requestPairing = false) {
     const removedByAntiLink = await handleAntiLinkInGroup(sock, msg, from, text, isFromLinkedAccount, senderDigits);
     if (removedByAntiLink) return;
 
-    if (!isFromLinkedAccount) {
-      await autoReactToIncomingMsg(sock, from, msg);
-      if (!text.startsWith(".")) return;
+    if (!text.startsWith(".")) {
+      if (!isFromLinkedAccount) {
+        await autoReactToIncomingMsg(sock, from, msg);
+      }
+      return;
     }
 
-    if (!text.startsWith(".")) return;
+    if (!isFromLinkedAccount) {
+      await autoReactToIncomingMsg(sock, from, msg);
+    }
 
     const parts = text.slice(1).trim().split(/\s+/);
     const cmd = (parts.shift() || "").toLowerCase();
     const argText = parts.join(" ").trim();
 
-    if (cmd === "menu") {
-      await sendFullMenuSequence(sock, from);
-    } else if (cmd === "info" || cmd === "help") {
-      await sendTracked(sock, from, {
-        text: `🌸 *${BOT_NAME}*\n👑 *${OWNER_NAME}*\n📞 +94 76 552 9447\n🔗 ${CHANNEL_URL}\n🌐 ${WEB_APP_URL}\nType *.menu*`
-      });
-    } else if (cmd === "ping") {
-      const start = Date.now();
-      await sendTracked(sock, from, { text: `🏓 *${Date.now() - start}ms*` });
-    } else if (cmd === "pair" || cmd === "piar") {
-      const targetPhone = cleanPhone(argText);
-      if (!targetPhone || targetPhone.length < 8) {
-        await sendTracked(sock, from, { text: "Usage: .pair 947xxxxxxxx" });
-        return;
-      }
-      const rec = await startBotSession(targetPhone, true);
-      await sendTracked(sock, from, {
-        text: `🔐 *Pair Code:* *${rec.pairingCode || "Pending"}*\n📱 *Number:* ${rec.phone}`
-      });
-    } else if (cmd === "owner") {
-      const cap =
-        `👑 *${OWNER_NAME}*\n` +
-        `🤖 *Bot:* ${BOT_NAME}\n` +
-        `📞 *Contact:* +94 76 552 9447\n` +
-        `📢 *Channel:* ${CHANNEL_URL}\n` +
-        `👥 *Group:* ${GROUP_LINK}\n` +
-        `✈️ *Telegram:* ${TG_LINK}\n` +
-        `🌐 *Web App:* ${WEB_APP_URL}`;
-      if (fs.existsSync(OWNER_IMAGE)) {
-        await sendTracked(sock, from, { image: fs.readFileSync(OWNER_IMAGE), caption: cap });
-      } else {
-        await sendTracked(sock, from, { text: cap });
-      }
-      await sendTracked(sock, from, {
-        contacts: { displayName: OWNER_NAME, contacts: [{ vcard: buildOwnerVCard() }] }
-      });
-    } else if (cmd === "vv") {
-      try {
+    try {
+      if (cmd === "menu") {
+        await sendFullMenuSequence(sock, from);
+      } else if (cmd === "info" || cmd === "help") {
+        await sendTracked(sock, from, {
+          text: `🌸 *${BOT_NAME}*\n👑 *${OWNER_NAME}*\n📞 +94 76 552 9447\n🔗 ${CHANNEL_URL}\n🌐 ${WEB_APP_URL}\nType *.menu*`
+        });
+      } else if (cmd === "ping") {
+        const start = Date.now();
+        await sendTracked(sock, from, { text: `🏓 *${Date.now() - start}ms*` });
+      } else if (cmd === "pair" || cmd === "piar") {
+        const targetPhone = cleanPhone(argText);
+        if (!targetPhone || targetPhone.length < 8) {
+          await sendTracked(sock, from, { text: "Usage: .pair 947xxxxxxxx" });
+          return;
+        }
+        const rec = await startBotSession(targetPhone, true);
+        await sendTracked(sock, from, {
+          text: `🔐 *Pair Code:* *${rec.pairingCode || "Pending"}*\n📱 *Number:* ${rec.phone}`
+        });
+      } else if (cmd === "owner") {
+        const cap =
+          `👑 *${OWNER_NAME}*\n` +
+          `🤖 *Bot:* ${BOT_NAME}\n` +
+          `📞 *Contact:* +94 76 552 9447\n` +
+          `📢 *Channel:* ${CHANNEL_URL}\n` +
+          `👥 *Group:* ${GROUP_LINK}\n` +
+          `✈️ *Telegram:* ${TG_LINK}\n` +
+          `🌐 *Web App:* ${WEB_APP_URL}`;
+        if (fs.existsSync(OWNER_IMAGE)) {
+          await sendTracked(sock, from, { image: fs.readFileSync(OWNER_IMAGE), caption: cap });
+        } else {
+          await sendTracked(sock, from, { text: cap });
+        }
+        await sendTracked(sock, from, {
+          contacts: { displayName: OWNER_NAME, contacts: [{ vcard: buildOwnerVCard() }] }
+        });
+      } else if (cmd === "vv") {
         const res = await extractViewOnceMedia(msg, from);
         if (!res.ok) {
           await sendTracked(sock, from, { text: `❌ ${res.reason}` });
@@ -1023,11 +1011,7 @@ async function startBotSession(phoneNumber, requestPairing = false) {
         } else if (res.type === "audio") {
           await sendTracked(sock, from, { audio: res.buffer, mimetype: res.mimetype, ptt: res.ptt });
         }
-      } catch (e) {
-        await sendTracked(sock, from, { text: `❌ ${e.message}` });
-      }
-    } else if (cmd === "pp") {
-      try {
+      } else if (cmd === "pp") {
         const targetJid = resolveTargetJid(msg, argText, from);
         const ppUrl = await sock.profilePictureUrl(targetJid, "image").catch(() => null);
         if (!ppUrl) {
@@ -1039,11 +1023,7 @@ async function startBotSession(phoneNumber, requestPairing = false) {
           caption: `🖼️ @${targetJid.split("@")[0]}`,
           mentions: targetJid.endsWith("@s.whatsapp.net") ? [targetJid] : []
         });
-      } catch (e) {
-        await sendTracked(sock, from, { text: `❌ ${e.message}` });
-      }
-    } else if (cmd === "fulldp") {
-      try {
+      } else if (cmd === "fulldp") {
         const ctx = msg?.message?.extendedTextMessage?.contextInfo;
         const unwrappedQuoted = unwrapAnyMessage(ctx?.quotedMessage);
         const unwrappedCurrent = unwrapAnyMessage(msg?.message);
@@ -1067,101 +1047,104 @@ async function startBotSession(phoneNumber, requestPairing = false) {
         }
         await sock.updateProfilePicture(botJid, imgBuffer);
         await sendTracked(sock, from, { text: "✅ Full photo set as *Bot DP*!" });
-      } catch (e) {
-        await sendTracked(sock, from, { text: `❌ Full DP failed: ${e.message}` });
+      } else if (cmd === "sticker" || cmd === "stiker" || cmd === "s") {
+        const ctx = msg?.message?.extendedTextMessage?.contextInfo;
+        const imgObj = ctx?.quotedMessage?.imageMessage || msg?.message?.imageMessage;
+        if (!imgObj) {
+          await sendTracked(sock, from, { text: "🎨 Reply to or send an image with *.sticker*" });
+          return;
+        }
+        const stream = await downloadContentFromMessage(imgObj, "image");
+        const chunks = [];
+        for await (const c of stream) chunks.push(c);
+        await sendTracked(sock, from, { sticker: Buffer.concat(chunks) });
+      } else if (cmd === "ai") {
+        if (!argText) {
+          await sendTracked(sock, from, { text: "🎨 Usage: .ai <prompt>" });
+          return;
+        }
+        const aiUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(argText)}?nologo=true`;
+        await sendTracked(sock, from, { image: { url: aiUrl }, caption: `🎨 *${argText}*` });
+      } else if (cmd === "link") {
+        if (!argText) {
+          await sendTracked(sock, from, { text: "🔗 Usage: .link https://example.com" });
+          return;
+        }
+        const shortUrl = await shortenUrl(argText);
+        await sendTracked(sock, from, {
+          text: shortUrl ? `🔗 *Short Link:* ${shortUrl}` : "❌ Invalid URL"
+        });
+      } else if (cmd === "promote" || cmd === "demote") {
+        if (!from.endsWith("@g.us")) {
+          await sendTracked(sock, from, { text: "Groups only." });
+          return;
+        }
+        const ctx = msg?.message?.extendedTextMessage?.contextInfo;
+        const target = ctx?.mentionedJid?.[0] || ctx?.participant;
+        if (!target) {
+          await sendTracked(sock, from, { text: `Reply or tag user to ${cmd}.` });
+          return;
+        }
+        await sock.groupParticipantsUpdate(from, [target], cmd);
+        await sendTracked(sock, from, { text: `⚡ *${cmd.toUpperCase()}:* @${target.split("@")[0]}`, mentions: [target] });
+      } else if (cmd === "tagall" || cmd === "tag") {
+        if (!from.endsWith("@g.us")) {
+          await sendTracked(sock, from, { text: "Groups only." });
+          return;
+        }
+        const meta = await sock.groupMetadata(from);
+        const mentions = (meta?.participants || []).map((p) => p.id);
+        const body = (argText ? `${argText}\n` : "") + mentions.map((j) => `@${j.split("@")[0]}`).join(" ");
+        await sendTracked(sock, from, { text: body, mentions });
+      } else if (cmd === "kick") {
+        if (!from.endsWith("@g.us")) {
+          await sendTracked(sock, from, { text: "Groups only." });
+          return;
+        }
+        const ctx = msg?.message?.extendedTextMessage?.contextInfo;
+        const target = ctx?.mentionedJid?.[0] || ctx?.participant;
+        if (!target) {
+          await sendTracked(sock, from, { text: "Reply or tag user." });
+          return;
+        }
+        await sock.groupParticipantsUpdate(from, [target], "remove");
+        await sendTracked(sock, from, { text: `👢 @${target.split("@")[0]}`, mentions: [target] });
+      } else if (cmd === "mute" || cmd === "unmute") {
+        if (!from.endsWith("@g.us")) {
+          await sendTracked(sock, from, { text: "Groups only." });
+          return;
+        }
+        await sock.groupSettingUpdate(from, cmd === "mute" ? "announcement" : "not_announcement");
+        await sendTracked(sock, from, { text: `🔒 *${cmd === "mute" ? "MUTED" : "UNMUTED"}*.` });
+      } else if (cmd === "film") {
+        if (!argText) {
+          await sendTracked(sock, from, { text: "🎬 Usage: .film <name>" });
+          return;
+        }
+        const info = await fetchFilmInfo(argText);
+        const cap = `🎬 *${info.title}* (${info.year})\n🎭 ${info.genre} | ⭐ ${info.rating}\n${info.plot}`;
+        if (info.poster) {
+          await sendTracked(sock, from, { image: { url: info.poster }, caption: cap });
+        } else {
+          await sendTracked(sock, from, { text: cap });
+        }
+      } else if (["ytmp3", "ytmp4", "song", "insta", "tiktok"].includes(cmd)) {
+        await handleMediaDownloadCommand(sock, from, cmd, argText);
+      } else if (cmd === "follow") {
+        const res = await runChannelFollow(sock, argText || CHANNEL_URL);
+        await sendTracked(sock, from, { text: res.message });
+      } else if (cmd === "react") {
+        const res = await runChannelBulkReact(sock, argText);
+        await sendTracked(sock, from, { text: res.message });
+      } else if (cmd === "vote") {
+        const res = await runBulkPollVote(sock, msg, from, argText);
+        await sendTracked(sock, from, { text: res.message });
       }
-    } else if (cmd === "sticker" || cmd === "stiker" || cmd === "s") {
-      const ctx = msg?.message?.extendedTextMessage?.contextInfo;
-      const imgObj = ctx?.quotedMessage?.imageMessage || msg?.message?.imageMessage;
-      if (!imgObj) {
-        await sendTracked(sock, from, { text: "🎨 Reply to or send an image with *.sticker*" });
-        return;
-      }
-      const stream = await downloadContentFromMessage(imgObj, "image");
-      const chunks = [];
-      for await (const c of stream) chunks.push(c);
-      await sendTracked(sock, from, { sticker: Buffer.concat(chunks) });
-    } else if (cmd === "ai") {
-      if (!argText) {
-        await sendTracked(sock, from, { text: "🎨 Usage: .ai <prompt>" });
-        return;
-      }
-      const aiUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(argText)}?nologo=true`;
-      await sendTracked(sock, from, { image: { url: aiUrl }, caption: `🎨 *${argText}*` });
-    } else if (cmd === "link") {
-      if (!argText) {
-        await sendTracked(sock, from, { text: "🔗 Usage: .link https://example.com" });
-        return;
-      }
-      const shortUrl = await shortenUrl(argText);
-      await sendTracked(sock, from, {
-        text: shortUrl ? `🔗 *Short Link:* ${shortUrl}` : "❌ Invalid URL"
-      });
-    } else if (cmd === "promote" || cmd === "demote") {
-      if (!from.endsWith("@g.us")) {
-        await sendTracked(sock, from, { text: "Groups only." });
-        return;
-      }
-      const ctx = msg?.message?.extendedTextMessage?.contextInfo;
-      const target = ctx?.mentionedJid?.[0] || ctx?.participant;
-      if (!target) {
-        await sendTracked(sock, from, { text: `Reply or tag user to ${cmd}.` });
-        return;
-      }
-      await sock.groupParticipantsUpdate(from, [target], cmd);
-      await sendTracked(sock, from, { text: `⚡ *${cmd.toUpperCase()}:* @${target.split("@")[0]}`, mentions: [target] });
-    } else if (cmd === "tagall" || cmd === "tag") {
-      if (!from.endsWith("@g.us")) {
-        await sendTracked(sock, from, { text: "Groups only." });
-        return;
-      }
-      const meta = await sock.groupMetadata(from);
-      const mentions = (meta?.participants || []).map((p) => p.id);
-      const body = (argText ? `${argText}\n` : "") + mentions.map((j) => `@${j.split("@")[0]}`).join(" ");
-      await sendTracked(sock, from, { text: body, mentions });
-    } else if (cmd === "kick") {
-      if (!from.endsWith("@g.us")) {
-        await sendTracked(sock, from, { text: "Groups only." });
-        return;
-      }
-      const ctx = msg?.message?.extendedTextMessage?.contextInfo;
-      const target = ctx?.mentionedJid?.[0] || ctx?.participant;
-      if (!target) {
-        await sendTracked(sock, from, { text: "Reply or tag user." });
-        return;
-      }
-      await sock.groupParticipantsUpdate(from, [target], "remove");
-      await sendTracked(sock, from, { text: `👢 @${target.split("@")[0]}`, mentions: [target] });
-    } else if (cmd === "mute" || cmd === "unmute") {
-      if (!from.endsWith("@g.us")) {
-        await sendTracked(sock, from, { text: "Groups only." });
-        return;
-      }
-      await sock.groupSettingUpdate(from, cmd === "mute" ? "announcement" : "not_announcement");
-      await sendTracked(sock, from, { text: `🔒 *${cmd === "mute" ? "MUTED" : "UNMUTED"}*.` });
-    } else if (cmd === "film") {
-      if (!argText) {
-        await sendTracked(sock, from, { text: "🎬 Usage: .film <name>" });
-        return;
-      }
-      const info = await fetchFilmInfo(argText);
-      const cap = `🎬 *${info.title}* (${info.year})\n🎭 ${info.genre} | ⭐ ${info.rating}\n${info.plot}`;
-      if (info.poster) {
-        await sendTracked(sock, from, { image: { url: info.poster }, caption: cap });
-      } else {
-        await sendTracked(sock, from, { text: cap });
-      }
-    } else if (["ytmp3", "ytmp4", "song", "insta", "tiktok"].includes(cmd)) {
-      await handleMediaDownloadCommand(sock, from, cmd, argText);
-    } else if (cmd === "follow") {
-      const res = await runChannelFollow(sock, argText || CHANNEL_URL);
-      await sendTracked(sock, from, { text: res.message });
-    } else if (cmd === "react") {
-      const res = await runChannelBulkReact(sock, argText);
-      await sendTracked(sock, from, { text: res.message });
-    } else if (cmd === "vote") {
-      const res = await runBulkPollVote(sock, msg, from, argText);
-      await sendTracked(sock, from, { text: res.message });
+    } catch (err) {
+      console.error(`Command error (.${cmd}):`, err.message);
+      try {
+        await sendTracked(sock, from, { text: `❌ Error running .${cmd}: ${err.message}` });
+      } catch (_) {}
     }
   });
 
@@ -1188,21 +1171,12 @@ app.get("/api/menu", (_req, res) => {
 app.get("/api/sessions", (_req, res) => {
   res.json({ ok: true, sessions: serializeSessionsStatus() });
 });
-app.post("/api/session/toggle", async (req, res) => {
-  try {
-    const phone = cleanPhone(req.body?.phone);
-    const enabled = Boolean(req.body?.enabled);
-    if (!phone || phone.length < 8) return res.status(400).json({ ok: false, error: "Invalid phone" });
-
-    if (enabled) {
-      await startBotSession(phone, false);
-    } else {
-      await stopBotSession(phone, "Turned OFF");
-    }
-    res.json({ ok: true, sessions: serializeSessionsStatus() });
-  } catch (err) {
-    res.status(500).json({ ok: false, error: err.message || "Toggle failed" });
+app.post("/api/admin/login", (req, res) => {
+  const email = req.body?.email || req.headers["x-admin-email"];
+  if (!isAuthorizedAdminEmail(email)) {
+    return res.status(401).json({ ok: false, error: "Invalid admin email." });
   }
+  res.json({ ok: true, email: String(email).trim().toLowerCase(), sessions: serializeSessionsStatus() });
 });
 app.delete("/api/session/:phone", async (req, res) => {
   try {
@@ -1240,7 +1214,7 @@ app.listen(PORT, "0.0.0.0", async () => {
   const restored = await restoreSessionsFromFirestore();
   for (const ph of restored) {
     const meta = dbState.sessionsMeta?.[ph];
-    if (meta?.enabled === false || meta?.status === "disconnected") continue;
+    if (meta?.status === "disconnected") continue;
     console.log(`Restoring session from Firestore: ${ph}`);
     startBotSession(ph, false).catch((e) => console.error(`Restore start failed (${ph}):`, e.message));
   }

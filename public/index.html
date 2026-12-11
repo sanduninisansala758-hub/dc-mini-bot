@@ -116,13 +116,13 @@
 
     .tabs {
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 7px;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 6px;
       margin-bottom: 14px;
       position: sticky;
       top: 8px;
       z-index: 20;
-      background: rgba(9, 5, 18, 0.82);
+      background: rgba(9, 5, 18, 0.85);
       backdrop-filter: blur(12px);
       padding: 6px;
       border-radius: 16px;
@@ -130,9 +130,9 @@
     }
     .tab-btn {
       font-family: "Cinzel", serif;
-      font-size: clamp(0.68rem, 2.7vw, 0.8rem);
+      font-size: clamp(0.62rem, 2.4vw, 0.76rem);
       font-weight: 700;
-      padding: 10px 6px;
+      padding: 10px 4px;
       border-radius: 11px;
       border: 1px solid transparent;
       background: transparent;
@@ -210,9 +210,7 @@
     }
     .btn-grad { background: linear-gradient(90deg, #fb7185, #a855f7); color: #fff; }
     .btn-copy { background: rgba(103, 232, 249, 0.16); color: var(--cyan); border: 1px solid rgba(103, 232, 249, 0.38); }
-    .btn-on { background: rgba(74, 222, 128, 0.2); color: var(--emerald); border: 1px solid rgba(74, 222, 128, 0.45); }
-    .btn-off { background: rgba(248, 113, 113, 0.2); color: var(--danger); border: 1px solid rgba(248, 113, 113, 0.45); }
-    .btn-rm { background: rgba(251, 113, 133, 0.16); color: #fecdd3; border: 1px solid rgba(251, 113, 133, 0.45); }
+    .btn-rm { background: rgba(248, 113, 113, 0.18); color: #fecaca; border: 1px solid rgba(248, 113, 113, 0.45); }
     .code-out { font-family: "JetBrains Mono", monospace; font-size: 1.5rem; letter-spacing: 0.14em; color: var(--emerald); margin: 12px 0; }
 
     .paired-list { display: grid; gap: 10px; margin-top: 12px; }
@@ -229,12 +227,9 @@
     }
     .paired-num { font-family: "JetBrains Mono", monospace; font-size: 0.92rem; font-weight: 700; color: #fff; }
     .paired-meta { font-family: "JetBrains Mono", monospace; font-size: 0.74rem; color: var(--muted); margin-top: 4px; }
-    .paired-reason { font-family: "JetBrains Mono", monospace; font-size: 0.7rem; color: #fca5a5; margin-top: 2px; }
-    .timer-badge { color: var(--emerald); font-weight: 700; }
-    .off-badge { color: var(--danger); font-weight: 700; }
-    .action-group { display: flex; gap: 6px; flex-wrap: wrap; }
-    .admin-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
-    .admin-status { font-family: "JetBrains Mono", monospace; font-size: 0.75rem; margin-top: 6px; }
+    .active-badge { color: var(--emerald); font-weight: 700; }
+    .disc-badge { color: var(--danger); font-weight: 700; }
+    .login-msg { font-family: "JetBrains Mono", monospace; font-size: 0.78rem; margin-top: 8px; }
 
     .profiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(265px, 1fr)); gap: 14px; }
     .profile-card {
@@ -293,6 +288,7 @@
       <button class="tab-btn" data-tab="pair" onclick="setTab('pair')">Pair</button>
       <button class="tab-btn" data-tab="owner" onclick="setTab('owner')">Owner</button>
       <button class="tab-btn" data-tab="media" onclick="setTab('media')">Media</button>
+      <button class="tab-btn" data-tab="admin" onclick="setTab('admin')">Admin</button>
     </nav>
 
     <main id="panel-menu" class="panel active">
@@ -312,14 +308,9 @@
       </div>
 
       <div class="box-card">
-        <h2 style="font-family:Cinzel,serif;font-size:1rem;color:var(--cyan);margin-bottom:6px;">PAIRED NUMBERS &amp; LIVE UPTIME</h2>
-        <p style="color:var(--muted);">Any user can toggle ON/OFF without re-pairing. Removing numbers requires verified Admin Email.</p>
-        <div class="admin-row">
-          <input id="adminEmailInput" class="search-input" type="email" placeholder="Admin email to unlock REMOVE..." style="margin-bottom:0;flex:1;min-width:200px;" oninput="syncAdminEmail()" />
-          <button class="btn btn-copy" type="button" onclick="clearAdminEmail()">Lock Remove</button>
-        </div>
-        <div id="adminStatus" class="admin-status" style="color:var(--muted);">Admin Remove: Locked (users can only ON/OFF)</div>
-        <div id="pairedList" class="paired-list"></div>
+        <h2 style="font-family:Cinzel,serif;font-size:1rem;color:var(--cyan);margin-bottom:6px;">NUMBER CONNECTION STATUS</h2>
+        <p style="color:var(--muted);">Check whether each paired number is ACTIVE or DISCONNECTED.</p>
+        <div id="userStatusList" class="paired-list"></div>
       </div>
     </main>
 
@@ -362,6 +353,29 @@
         </div>
       </div>
     </main>
+
+    <main id="panel-admin" class="panel">
+      <div id="adminLoginCard" class="box-card">
+        <h2 style="font-family:Cinzel,serif;font-size:1rem;color:var(--gold);margin-bottom:8px;">ADMIN PANEL LOGIN</h2>
+        <p style="color:var(--muted);margin-bottom:12px;">Enter your authorized Admin Email to control active/disconnected numbers.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <input id="adminLoginEmail" class="search-input" type="email" placeholder="admin@example.com" style="margin-bottom:0;flex:1;min-width:200px;" />
+          <button id="adminLoginBtn" class="btn btn-grad" type="button" onclick="loginAdmin()">Login</button>
+        </div>
+        <div id="adminLoginMsg" class="login-msg" style="color:var(--muted);"></div>
+      </div>
+
+      <div id="adminDashboardCard" class="box-card" style="display:none;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+          <div>
+            <h2 style="font-family:Cinzel,serif;font-size:1rem;color:var(--cyan);">ADMIN NUMBER CONTROL</h2>
+            <div id="loggedInAdminLabel" style="font-family:'JetBrains Mono',monospace;font-size:0.74rem;color:var(--emerald);margin-top:4px;"></div>
+          </div>
+          <button class="btn btn-copy" type="button" onclick="logoutAdmin()">Logout</button>
+        </div>
+        <div id="adminSessionList" class="paired-list"></div>
+      </div>
+    </main>
   </div>
 
   <div id="zoomModal" class="modal" onclick="closeZoom()">
@@ -370,10 +384,9 @@
 
   <script>
     const API_BASE = "https://dc-mini-bot-production-f248c583.up.railway.app";
-    const ALLOWED_ADMINS = ["cyberdilishan@gmail.com"];
     let latestCode = "";
-    let pairedSessions = [];
-    let currentAdminEmail = "";
+    let sessionsData = [];
+    let verifiedAdminEmail = "";
 
     const SECTIONS = [
       { title: "Basic Commands", cmds: [".info", ".help", ".ping", ".pair"] },
@@ -383,35 +396,10 @@
       { title: "Channel Commands", cmds: [".follow", ".react", ".vote"] }
     ];
 
-    function isAdminUnlocked() {
-      return ALLOWED_ADMINS.includes(String(currentAdminEmail || "").trim().toLowerCase());
-    }
-
-    function syncAdminEmail() {
-      currentAdminEmail = String(document.getElementById("adminEmailInput")?.value || "").trim().toLowerCase();
-      const st = document.getElementById("adminStatus");
-      if (st) {
-        if (isAdminUnlocked()) {
-          st.textContent = `Admin Remove: Unlocked (${currentAdminEmail})`;
-          st.style.color = "var(--emerald)";
-        } else {
-          st.textContent = "Admin Remove: Locked (users can only ON/OFF)";
-          st.style.color = "var(--muted)";
-        }
-      }
-      renderPairedSessions();
-    }
-
-    function clearAdminEmail() {
-      const inp = document.getElementById("adminEmailInput");
-      if (inp) inp.value = "";
-      syncAdminEmail();
-    }
-
     function setTab(name) {
       document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
       document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("active", p.id === `panel-${name}`));
-      if (name === "pair") fetchSessions();
+      if (name === "pair" || name === "admin") fetchSessions();
     }
 
     function openZoom(src) {
@@ -423,52 +411,140 @@
       document.getElementById("zoomModal").classList.remove("open");
     }
 
-    function formatDuration(ms) {
-      const totalSec = Math.max(0, Math.floor(ms / 1000));
-      const h = String(Math.floor(totalSec / 3600)).padStart(2, "0");
-      const m = String(Math.floor((totalSec % 3600) / 60)).padStart(2, "0");
-      const s = String(totalSec % 60).padStart(2, "0");
-      return `${h}:${m}:${s}`;
-    }
-
-    function renderPairedSessions() {
-      const wrap = document.getElementById("pairedList");
+    function renderUserStatusList() {
+      const wrap = document.getElementById("userStatusList");
       if (!wrap) return;
-      if (!pairedSessions.length) {
-        wrap.innerHTML = `<div style="color:var(--muted);font-size:0.92rem;">No paired numbers yet. Pair a number above to see its ON/OFF switch and online timer.</div>`;
+      if (!sessionsData.length) {
+        wrap.innerHTML = `<div style="color:var(--muted);font-size:0.92rem;">No numbers found yet.</div>`;
         return;
       }
-      const canRemove = isAdminUnlocked();
-      wrap.innerHTML = pairedSessions.map((s) => {
-        const isOn = s.enabled !== false && s.status !== "off";
-        const isOnline = isOn && s.status === "connected" && s.onlineSince;
-        const timerText = isOnline
-          ? `<span class="timer-badge">ONLINE ${formatDuration(Date.now() - Number(s.onlineSince))}</span>`
-          : isOn
-            ? `<span style="color:var(--gold);font-weight:700;">${String(s.status || "STARTING").toUpperCase()}</span>`
-            : `<span class="off-badge">OFF</span>`;
-        const reasonLine = !isOnline && s.reason ? `<div class="paired-reason">${s.reason}</div>` : "";
-        const removeBtn = canRemove
-          ? `<button class="btn btn-rm" type="button" onclick="removeSession('${s.phone}')">REMOVE</button>`
-          : "";
+      wrap.innerHTML = sessionsData.map((s) => {
+        const isActive = Boolean(s.active || s.status === "connected");
+        const badge = isActive
+          ? `<span class="active-badge">ACTIVE</span>`
+          : `<span class="disc-badge">DISCONNECTED</span>`;
         return `
           <div class="paired-item">
             <div>
               <div class="paired-num">+${s.phone}</div>
-              <div class="paired-meta">Timer: ${timerText}</div>
-              ${reasonLine}
-            </div>
-            <div class="action-group">
-              <button
-                class="btn ${isOn ? "btn-off" : "btn-on"}"
-                type="button"
-                onclick="toggleSession('${s.phone}', ${!isOn})"
-              >${isOn ? "TURN OFF" : "TURN ON"}</button>
-              ${removeBtn}
+              <div class="paired-meta">Status: ${badge}</div>
             </div>
           </div>
         `;
       }).join("");
+    }
+
+    function renderAdminSessionList() {
+      const wrap = document.getElementById("adminSessionList");
+      if (!wrap || !verifiedAdminEmail) return;
+      if (!sessionsData.length) {
+        wrap.innerHTML = `<div style="color:var(--muted);font-size:0.92rem;">No paired numbers in system.</div>`;
+        return;
+      }
+      wrap.innerHTML = sessionsData.map((s) => {
+        const isActive = Boolean(s.active || s.status === "connected");
+        const badge = isActive
+          ? `<span class="active-badge">ACTIVE</span>`
+          : `<span class="disc-badge">DISCONNECTED</span>`;
+        const detail = s.reason ? `<div class="paired-meta">${s.reason}</div>` : "";
+        return `
+          <div class="paired-item">
+            <div>
+              <div class="paired-num">+${s.phone}</div>
+              <div class="paired-meta">Status: ${badge}</div>
+              ${detail}
+            </div>
+            <div>
+              <button class="btn btn-rm" type="button" onclick="adminRemoveSession('${s.phone}')">REMOVE</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function syncAdminView() {
+      const loginCard = document.getElementById("adminLoginCard");
+      const dashCard = document.getElementById("adminDashboardCard");
+      const label = document.getElementById("loggedInAdminLabel");
+      if (verifiedAdminEmail) {
+        if (loginCard) loginCard.style.display = "none";
+        if (dashCard) dashCard.style.display = "block";
+        if (label) label.textContent = `Logged in as: ${verifiedAdminEmail}`;
+        renderAdminSessionList();
+      } else {
+        if (loginCard) loginCard.style.display = "block";
+        if (dashCard) dashCard.style.display = "none";
+      }
+    }
+
+    async function loginAdmin() {
+      const input = document.getElementById("adminLoginEmail");
+      const msg = document.getElementById("adminLoginMsg");
+      const email = String(input?.value || "").trim().toLowerCase();
+      if (!email) {
+        if (msg) {
+          msg.textContent = "Please enter an admin email.";
+          msg.style.color = "var(--danger)";
+        }
+        return;
+      }
+      if (msg) {
+        msg.textContent = "Verifying admin email...";
+        msg.style.color = "var(--gold)";
+      }
+      try {
+        const res = await fetch(`${API_BASE}/api/admin/login`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email })
+        });
+        const data = await res.json();
+        if (data?.ok) {
+          verifiedAdminEmail = data.email || email;
+          if (Array.isArray(data.sessions)) sessionsData = data.sessions;
+          if (msg) msg.textContent = "";
+          renderUserStatusList();
+          syncAdminView();
+        } else {
+          verifiedAdminEmail = "";
+          syncAdminView();
+          if (msg) {
+            msg.textContent = data?.error || "Access denied.";
+            msg.style.color = "var(--danger)";
+          }
+        }
+      } catch (e) {
+        if (msg) {
+          msg.textContent = e.message || "Login failed.";
+          msg.style.color = "var(--danger)";
+        }
+      }
+    }
+
+    function logoutAdmin() {
+      verifiedAdminEmail = "";
+      const inp = document.getElementById("adminLoginEmail");
+      if (inp) inp.value = "";
+      syncAdminView();
+    }
+
+    async function adminRemoveSession(phone) {
+      if (!verifiedAdminEmail) return;
+      try {
+        const res = await fetch(`${API_BASE}/api/session/${encodeURIComponent(phone)}`, {
+          method: "DELETE",
+          headers: {
+            "Content-Type": "application/json",
+            "x-admin-email": verifiedAdminEmail
+          }
+        });
+        const data = await res.json();
+        if (data?.ok && Array.isArray(data.sessions)) {
+          sessionsData = data.sessions;
+          renderUserStatusList();
+          renderAdminSessionList();
+        }
+      } catch (_) {}
     }
 
     async function fetchSessions() {
@@ -476,41 +552,9 @@
         const res = await fetch(`${API_BASE}/api/sessions`);
         const data = await res.json();
         if (data?.ok && Array.isArray(data.sessions)) {
-          pairedSessions = data.sessions;
-          renderPairedSessions();
-        }
-      } catch (_) {}
-    }
-
-    async function toggleSession(phone, enabled) {
-      try {
-        const res = await fetch(`${API_BASE}/api/session/toggle`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ phone, enabled })
-        });
-        const data = await res.json();
-        if (data?.ok && Array.isArray(data.sessions)) {
-          pairedSessions = data.sessions;
-          renderPairedSessions();
-        }
-      } catch (_) {}
-    }
-
-    async function removeSession(phone) {
-      if (!isAdminUnlocked()) return;
-      try {
-        const res = await fetch(`${API_BASE}/api/session/${encodeURIComponent(phone)}`, {
-          method: "DELETE",
-          headers: {
-            "Content-Type": "application/json",
-            "x-admin-email": currentAdminEmail
-          }
-        });
-        const data = await res.json();
-        if (data?.ok && Array.isArray(data.sessions)) {
-          pairedSessions = data.sessions;
-          renderPairedSessions();
+          sessionsData = data.sessions;
+          renderUserStatusList();
+          renderAdminSessionList();
         }
       } catch (_) {}
     }
@@ -562,8 +606,9 @@
         if (data?.ok && data?.code) {
           latestCode = data.code;
           if (Array.isArray(data.sessions)) {
-            pairedSessions = data.sessions;
-            renderPairedSessions();
+            sessionsData = data.sessions;
+            renderUserStatusList();
+            renderAdminSessionList();
           } else {
             fetchSessions();
           }
@@ -642,10 +687,8 @@
     initPetals();
     drawPetals();
     renderSections();
+    syncAdminView();
     fetchSessions();
-    setInterval(() => {
-      if (pairedSessions.length) renderPairedSessions();
-    }, 1000);
     setInterval(fetchSessions, 15000);
   </script>
 </body>
