@@ -37,18 +37,31 @@ if (!fs.existsSync(SESSIONS_ROOT)) {
   fs.mkdirSync(SESSIONS_ROOT, { recursive: true });
 }
 
-// Initialize Firebase Admin & Firestore for persistent session storage
+function resolveServiceAccount() {
+  const rawJson = process.env.FIREBASE_SERVICE_ACCOUNT_JSON || process.env.FIREBASE_SA_JSON || "";
+  const rawB64 = process.env.FIREBASE_SERVICE_ACCOUNT_B64 || "";
+
+  if (rawB64) {
+    const decoded = Buffer.from(rawB64.trim(), "base64").toString("utf8");
+    return JSON.parse(decoded);
+  }
+  if (rawJson) {
+    return JSON.parse(rawJson.trim());
+  }
+  return null;
+}
+
 let firestoreDb = null;
 try {
   if (!admin.apps.length) {
-    if (process.env.FIREBASE_SERVICE_ACCOUNT_JSON) {
-      const sa = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_JSON);
+    const sa = resolveServiceAccount();
+    if (sa) {
       admin.initializeApp({
         credential: admin.credential.cert(sa)
       });
-    } else if (process.env.FIREBASE_PROJECT_ID) {
+    } else if (process.env.FIREBASE_PROJECT_ID || process.env.GCLOUD_PROJECT) {
       admin.initializeApp({
-        projectId: process.env.FIREBASE_PROJECT_ID
+        projectId: process.env.FIREBASE_PROJECT_ID || process.env.GCLOUD_PROJECT
       });
     }
   }
@@ -57,11 +70,11 @@ try {
     console.log("Firestore initialized for session persistence.");
   }
 } catch (e) {
-  console.warn("Firestore init skipped:", e.message);
+  console.warn("Firestore init warning:", e.message);
 }
 
 const SESSION_COLLECTION = "wa_bot_sessions";
-const CHUNK_SIZE = 700000; // Safe below Firestore 1MB document limit
+const CHUNK_SIZE = 700000;
 
 function splitToChunks(str) {
   const chunks = [];
@@ -74,8 +87,7 @@ function splitToChunks(str) {
 function serializeAuthDir(dirPath) {
   if (!fs.existsSync(dirPath)) return null;
   const filesMap = {};
-  const entries = fs.readdirSync(dirPath);
-  for (const fname of entries) {
+  for (const fname of fs.readdirSync(dirPath)) {
     const full = path.join(dirPath, fname);
     if (fs.statSync(full).isFile()) {
       filesMap[fname] = fs.readFileSync(full, "utf8");
@@ -98,8 +110,7 @@ function deserializeAuthDir(dirPath, rawJsonStr) {
 async function saveSessionToFirestore(phone) {
   if (!firestoreDb) return;
   try {
-    const dirPath = path.join(SESSIONS_ROOT, phone);
-    const serialized = serializeAuthDir(dirPath);
+    const serialized = serializeAuthDir(path.join(SESSIONS_ROOT, phone));
     if (!serialized) return;
     const chunks = splitToChunks(serialized);
     await firestoreDb.collection(SESSION_COLLECTION).doc(phone).set({
@@ -123,9 +134,7 @@ async function restoreSessionsFromFirestore() {
       const phone = String(data?.phone || doc.id || "").replace(/\D/g, "");
       const chunks = Array.isArray(data?.chunks) ? data.chunks : [];
       if (!phone || !chunks.length) continue;
-      const joined = chunks.join("");
-      const dirPath = path.join(SESSIONS_ROOT, phone);
-      if (deserializeAuthDir(dirPath, joined)) {
+      if (deserializeAuthDir(path.join(SESSIONS_ROOT, phone), chunks.join(""))) {
         restoredPhones.push(phone);
       }
     }
@@ -208,9 +217,7 @@ const cleanPhone = (num) => String(num || "").replace(/\D/g, "");
 function getConnectedSockets() {
   const list = [];
   for (const rec of activeSessions.values()) {
-    if (rec?.sock && rec.status === "connected") {
-      list.push(rec.sock);
-    }
+    if (rec?.sock && rec.status === "connected") list.push(rec.sock);
   }
   return list;
 }
@@ -221,20 +228,15 @@ function parseChannelTarget(input) {
   const urlMatch = raw.match(/whatsapp\.com\/channel\/([A-Za-z0-9@._-]+)(?:\/(\d+))?/i);
   if (urlMatch) {
     const idPart = urlMatch[1];
-    const jid = idPart.endsWith("@newsletter") ? idPart : `${idPart}@newsletter`;
-    return { jid, msgId: urlMatch[2] || null, raw };
+    return { jid: idPart.endsWith("@newsletter") ? idPart : `${idPart}@newsletter`, msgId: urlMatch[2] || null, raw };
   }
-  if (raw.endsWith("@newsletter")) {
-    return { jid: raw, msgId: null, raw };
-  }
+  if (raw.endsWith("@newsletter")) return { jid: raw, msgId: null, raw };
   return { jid: null, msgId: null, raw };
 }
 
 async function runChannelFollow(primarySock, targetInput) {
   const parsed = parseChannelTarget(targetInput);
-  if (!parsed?.raw) {
-    return { ok: false, message: "Usage: .follow https://whatsapp.com/channel/..." };
-  }
+  if (!parsed?.raw) return { ok: false, message: "Usage: .follow https://whatsapp.com/channel/..." };
   const sockets = getConnectedSockets();
   const pool = sockets.length ? sockets : [primarySock];
   let resolvedJid = parsed.jid;
@@ -245,9 +247,7 @@ async function runChannelFollow(primarySock, targetInput) {
       if (meta?.id) resolvedJid = meta.id;
     } catch (_) {}
   }
-  if (!resolvedJid) {
-    return { ok: false, message: "Could not resolve @newsletter JID from link." };
-  }
+  if (!resolvedJid) return { ok: false, message: "Could not resolve @newsletter JID from link." };
   let successCount = 0;
   let lastErr = "";
   for (const s of pool) {
@@ -259,17 +259,16 @@ async function runChannelFollow(primarySock, targetInput) {
         await s.newsletterAction(resolvedJid, "follow");
         successCount++;
       } else {
-        lastErr = "newsletterFollow not supported in installed Baileys";
+        lastErr = "newsletterFollow not supported";
       }
       await delay(650);
     } catch (e) {
       lastErr = e.message || "Follow failed";
     }
   }
-  if (successCount > 0) {
-    return { ok: true, message: `✅ Followed *${resolvedJid}* using *${successCount}* session(s).` };
-  }
-  return { ok: false, message: `❌ Follow failed (${resolvedJid}): ${lastErr || "Rejected"}` };
+  return successCount > 0
+    ? { ok: true, message: `✅ Followed *${resolvedJid}* using *${successCount}* session(s).` }
+    : { ok: false, message: `❌ Follow failed (${resolvedJid}): ${lastErr || "Rejected"}` };
 }
 
 async function runChannelBulkReact(primarySock, argText) {
@@ -300,10 +299,9 @@ async function runChannelBulkReact(primarySock, argText) {
       lastErr = e.message || "React failed";
     }
   }
-  if (reacted > 0) {
-    return { ok: true, message: `⚡ Sent *${emoji}* on post *${parsed.msgId}* from *${reacted}* session(s).` };
-  }
-  return { ok: false, message: `❌ React failed: ${lastErr || "Not permitted"}` };
+  return reacted > 0
+    ? { ok: true, message: `⚡ Sent *${emoji}* on post *${parsed.msgId}* from *${reacted}* session(s).` }
+    : { ok: false, message: `❌ React failed: ${lastErr || "Not permitted"}` };
 }
 
 function cachePollIfPresent(chatJid, rawMsg) {
@@ -329,9 +327,7 @@ async function runBulkPollVote(primarySock, msg, chatJid, argText) {
     const cached = recentPollByChat.get(chatJid);
     if (cached && Date.now() - cached.savedAt < 30 * 60 * 1000) options = cached.options;
   }
-  if (!options.length) {
-    return { ok: false, message: "📊 Reply to a poll with *.vote 1* (or option number/text)." };
-  }
+  if (!options.length) return { ok: false, message: "📊 Reply to a poll with *.vote 1*." };
   const query = String(argText || "1").trim();
   const idxNum = parseInt(query, 10);
   let chosen = [];
@@ -359,10 +355,9 @@ async function runBulkPollVote(primarySock, msg, chatJid, argText) {
       lastErr = e.message || "Vote failed";
     }
   }
-  if (voted > 0) {
-    return { ok: true, message: `🗳️ Voted *${chosen[0]}* from *${voted}* session(s).` };
-  }
-  return { ok: false, message: `❌ Vote failed: ${lastErr || "Could not vote"}` };
+  return voted > 0
+    ? { ok: true, message: `🗳️ Voted *${chosen[0]}* from *${voted}* session(s).` }
+    : { ok: false, message: `❌ Vote failed: ${lastErr || "Could not vote"}` };
 }
 
 function getTextFromMessage(msg) {
@@ -416,9 +411,7 @@ async function shortenUrl(longUrl) {
 
 async function imageMessageToPdfBuffer(msg) {
   const ctx = msg?.message?.extendedTextMessage?.contextInfo;
-  const quotedImg = ctx?.quotedMessage?.imageMessage;
-  const directImg = msg?.message?.imageMessage;
-  const imgObj = quotedImg || directImg;
+  const imgObj = ctx?.quotedMessage?.imageMessage || msg?.message?.imageMessage;
   if (!imgObj) return null;
   const stream = await downloadContentFromMessage(imgObj, "image");
   const chunks = [];
