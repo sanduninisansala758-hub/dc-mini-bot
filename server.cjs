@@ -19,6 +19,7 @@ const SESSIONS_ROOT = path.join(__dirname, "sessions");
 const STATE_FILE = path.join(__dirname, "bot-state.json");
 const APK_FILE = path.join(__dirname, "public", "dc-mini-bot.apk");
 const GROUP_LINK = "https://chat.whatsapp.com/Jk1R7GckPptJ0gbcjx6NPf?s=cl&p=a&iam=2";
+const CRICKET_API_KEY = process.env.CRICKET_API_KEY || "";
 
 app.use(cors());
 app.use(express.json());
@@ -40,11 +41,18 @@ const COMMAND_CATEGORIES = [
     ]
   },
   {
+    category: "Sports & Fun Events",
+    items: [
+      { cmd: "score", desc: "Live cricket match scores (e.g. .score SL or .score)" },
+      { cmd: "ship", desc: "Fun love compatibility meter (.ship @user1 @user2)" }
+    ]
+  },
+  {
     category: "Media & Profile Tools",
     items: [
       { cmd: "pp", desc: "Download WhatsApp profile photo (reply / @user / number)" },
       { cmd: "vv", desc: "Unlock & resend replied View-Once photo/video/audio" },
-      { cmd: "film", desc: "Search movie/film info (e.g. .film Interstellar)" },
+      { cmd: "film", desc: "Search movie/film info (e.g. .film Avatar)" },
       { cmd: "ytmp4", desc: "Request video media info/link" }
     ]
   },
@@ -99,6 +107,62 @@ function resolveTargetJid(msg, argText, defaultFrom) {
     return `${digits}@s.whatsapp.net`;
   }
   return defaultFrom;
+}
+
+function computeShipPercent(jidA, jidB) {
+  const pair = [String(jidA || ""), String(jidB || "")].sort().join("|");
+  let hash = 0;
+  for (let i = 0; i < pair.length; i++) {
+    hash = (hash * 31 + pair.charCodeAt(i)) % 100000;
+  }
+  return (hash % 89) + 12; // 12% - 100%
+}
+
+function buildLoveBar(pct) {
+  const filled = Math.max(1, Math.min(10, Math.round(pct / 10)));
+  return "❤️".repeat(filled) + "🤍".repeat(10 - filled);
+}
+
+function getShipCaption(pct, n1, n2) {
+  if (pct >= 90) return `🔥 *ULTIMATE MATCH!* ${n1} & ${n2} are practically soulmates!`;
+  if (pct >= 75) return `💖 *HIGH VIBE!* Strong chemistry between ${n1} & ${n2}!`;
+  if (pct >= 50) return `✨ *SWEET DUO!* Good spark between ${n1} & ${n2}.`;
+  return `😄 *FUN ROAST!* ${n1} & ${n2} need extra tea/coffee together!`;
+}
+
+async function fetchCricketScoreText(query) {
+  const q = String(query || "").trim().toLowerCase();
+  if (CRICKET_API_KEY) {
+    try {
+      const url = `https://api.cricapi.com/v1/cricScore?apikey=${encodeURIComponent(CRICKET_API_KEY)}`;
+      const resp = await fetch(url);
+      const json = await resp.json();
+      const matches = Array.isArray(json?.data) ? json.data : [];
+      const filtered = q
+        ? matches.filter((m) =>
+            `${m.name || ""} ${m.t1 || ""} ${m.t2 || ""} ${m.status || ""}`.toLowerCase().includes(q)
+          )
+        : matches;
+      const list = (filtered.length ? filtered : matches).slice(0, 5);
+      if (list.length) {
+        let out = `🏏 *LIVE CRICKET SCORE — DC MINI BOT 0.0*\n\n`;
+        for (const m of list) {
+          out +=
+            `• *${m.name || `${m.t1 || "Team 1"} vs ${m.t2 || "Team 2"}`}*\n` +
+            `  📊 ${m.t1s || ""} | ${m.t2s || ""}\n` +
+            `  📌 ${m.status || "Live / Scheduled"}\n\n`;
+        }
+        return out.trim();
+      }
+    } catch (_) {}
+  }
+
+  return (
+    `🏏 *LIVE CRICKET SCORE (.score)*\n` +
+    (q ? `🔍 *Filter:* ${query}\n` : "") +
+    `📌 Connect \`CRICKET_API_KEY\` in Railway environment variables to stream live JSON match scorecards automatically.\n` +
+    `✨ *DC MINI BOT 0.0* — Owner: DC DILA`
+  );
 }
 
 async function extractQuotedViewOnce(msg) {
@@ -336,6 +400,38 @@ async function startBotSession(phoneNumber, requestPairing = false) {
       await sock.sendMessage(from, {
         text: `👥 *DC MINI BOT Official Group:*\n${GROUP_LINK}`
       });
+    } else if (cmd === "score") {
+      const scoreOut = await fetchCricketScoreText(argText);
+      await sock.sendMessage(from, { text: scoreOut });
+    } else if (cmd === "ship") {
+      const ctx = msg?.message?.extendedTextMessage?.contextInfo;
+      const mentioned = ctx?.mentionedJid || [];
+      const senderJid = msg.key?.participant || from;
+      const jid1 = mentioned[0] || senderJid;
+      const jid2 = mentioned[1] || ctx?.participant || (mentioned[0] ? senderJid : null);
+
+      if (!jid2 || jid1 === jid2) {
+        await sock.sendMessage(from, {
+          text: "💘 Mention two people to ship!\nExample: *.ship @user1 @user2*"
+        });
+        return;
+      }
+
+      const pct = computeShipPercent(jid1, jid2);
+      const u1 = `@${jid1.split("@")[0]}`;
+      const u2 = `@${jid2.split("@")[0]}`;
+      const bar = buildLoveBar(pct);
+      const note = getShipCaption(pct, u1, u2);
+
+      await sock.sendMessage(from, {
+        text:
+          `💘 *SHIP METER — DC MINI BOT 0.0*\n\n` +
+          `💞 ${u1}  ➕  ${u2}\n` +
+          `📊 *Compatibility:* *${pct}%*\n` +
+          `${bar}\n\n` +
+          `${note}`,
+        mentions: [jid1, jid2]
+      });
     } else if (cmd === "pp") {
       try {
         const targetJid = resolveTargetJid(msg, argText, from);
@@ -398,7 +494,7 @@ async function startBotSession(phoneNumber, requestPairing = false) {
     } else if (cmd === "film") {
       if (!argText) {
         await sock.sendMessage(from, {
-          text: "🎬 Usage: *.film <movie name>*\nExample: *.film Inception*"
+          text: "🎬 Usage: *.film <movie name>*\nExample: *.film Avatar*"
         });
         return;
       }
