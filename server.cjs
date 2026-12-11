@@ -148,56 +148,114 @@ const COMMAND_CATEGORIES = [
   {
     category: "Core",
     items: [
-      { cmd: "menu", desc: "Menu card" },
+      { cmd: "menu", desc: "Card menu" },
       { cmd: "alive", desc: "Bot status" },
       { cmd: "ping", desc: "Speed test" },
-      { cmd: "owner", desc: "Dev info" },
+      { cmd: "owner", desc: "Dev profile" },
       { cmd: "group", desc: "WA group" },
-      { cmd: "pair", desc: "Pair num" }
+      { cmd: "pair", desc: "Pair number" }
+    ]
+  },
+  {
+    category: "Auto & Guard",
+    items: [
+      { cmd: "autoview on/off", desc: "Auto view status" },
+      { cmd: "autoreact on/off", desc: "Auto react status" },
+      { cmd: "antilink on/off", desc: "Remove group links" },
+      { cmd: "welcome on/off", desc: "Group welcome" },
+      { cmd: "goodbye on/off", desc: "Group goodbye" }
+    ]
+  },
+  {
+    category: "Download",
+    items: [
+      { cmd: "ytmp4", desc: "YouTube video DL" },
+      { cmd: "song", desc: "Audio / MP3 DL" },
+      { cmd: "ytmp3", desc: "YT audio DL" },
+      { cmd: "fb", desc: "Facebook video DL" },
+      { cmd: "ig", desc: "Instagram media DL" },
+      { cmd: "tt", desc: "TikTok video DL" },
+      { cmd: "tw", desc: "Twitter / X DL" },
+      { cmd: "pin", desc: "Pinterest media DL" },
+      { cmd: "mediafire", desc: "MediaFire file DL" },
+      { cmd: "gdrive", desc: "GDrive direct DL" },
+      { cmd: "apk", desc: "APK finder DL" }
+    ]
+  },
+  {
+    category: "Fun",
+    items: [
+      { cmd: "score", desc: "Live cricket score" },
+      { cmd: "ship", desc: "Love meter" },
+      { cmd: "joke", desc: "Random joke" },
+      { cmd: "fact", desc: "Cool fact" },
+      { cmd: "quote", desc: "Daily quote" },
+      { cmd: "roast", desc: "Fun roast" },
+      { cmd: "truth", desc: "Truth prompt" },
+      { cmd: "dare", desc: "Dare challenge" },
+      { cmd: "roll", desc: "Roll dice 1-6" },
+      { cmd: "coin", desc: "Flip coin" }
     ]
   },
   {
     category: "Channel & Poll",
     items: [
-      { cmd: "follow", desc: "Follow ch" },
-      { cmd: "react", desc: "Bulk react" },
-      { cmd: "vote", desc: "Poll vote" }
-    ]
-  },
-  {
-    category: "Fun & Sport",
-    items: [
-      { cmd: "score", desc: "Live score" },
-      { cmd: "ship", desc: "Love meter" }
+      { cmd: "follow", desc: "Follow channel" },
+      { cmd: "react", desc: "Bulk channel react" },
+      { cmd: "vote", desc: "Bulk poll vote" }
     ]
   },
   {
     category: "Tools & AI",
     items: [
-      { cmd: "pp", desc: "Get DP" },
-      { cmd: "vv", desc: "View-once" },
-      { cmd: "pdf", desc: "Img to PDF" },
-      { cmd: "link", desc: "Short URL" },
-      { cmd: "ai", desc: "AI photo" }
+      { cmd: "pp", desc: "Get profile DP" },
+      { cmd: "vv", desc: "View-once media" },
+      { cmd: "pdf", desc: "Image to PDF" },
+      { cmd: "link", desc: "Shorten URL" },
+      { cmd: "ai", desc: "AI image gen" },
+      { cmd: "sticker", desc: "Image to sticker" },
+      { cmd: "qr", desc: "Text to QR image" },
+      { cmd: "calc", desc: "Math calculator" }
     ]
   },
   {
     category: "Media & Group",
     items: [
-      { cmd: "film", desc: "Movie info" },
-      { cmd: "ytmp4", desc: "Video DL" },
-      { cmd: "song", desc: "Audio DL" },
-      { cmd: "tagall", desc: "Tag all" },
-      { cmd: "kick", desc: "Kick user" }
+      { cmd: "film", desc: "Movie info card" },
+      { cmd: "tagall", desc: "Tag all members" },
+      { cmd: "kick", desc: "Remove member" },
+      { cmd: "promote", desc: "Make group admin" },
+      { cmd: "demote", desc: "Remove admin" },
+      { cmd: "mute", desc: "Admins only chat" },
+      { cmd: "unmute", desc: "All members chat" }
     ]
   }
 ];
 
 function loadState() {
   try {
-    if (fs.existsSync(STATE_FILE)) return JSON.parse(fs.readFileSync(STATE_FILE, "utf8"));
+    if (fs.existsSync(STATE_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(STATE_FILE, "utf8"));
+      return {
+        sessionsMeta: parsed.sessionsMeta || {},
+        autoStatusView: parsed.autoStatusView !== undefined ? Boolean(parsed.autoStatusView) : true,
+        autoStatusReact: parsed.autoStatusReact !== undefined ? Boolean(parsed.autoStatusReact) : true,
+        statusReactEmoji: parsed.statusReactEmoji || "❤️",
+        antiLinkGroups: parsed.antiLinkGroups || {},
+        welcomeGroups: parsed.welcomeGroups || {},
+        goodbyeGroups: parsed.goodbyeGroups || {}
+      };
+    }
   } catch (_) {}
-  return { sessionsMeta: {} };
+  return {
+    sessionsMeta: {},
+    autoStatusView: true,
+    autoStatusReact: true,
+    statusReactEmoji: "❤️",
+    antiLinkGroups: {},
+    welcomeGroups: {},
+    goodbyeGroups: {}
+  };
 }
 
 function saveState(st) {
@@ -220,6 +278,75 @@ function getConnectedSockets() {
     if (rec?.sock && rec.status === "connected") list.push(rec.sock);
   }
   return list;
+}
+
+function containsLink(text) {
+  if (!text) return false;
+  return /(https?:\/\/|www\.|chat\.whatsapp\.com\/|whatsapp\.com\/channel\/|t\.me\/|telegram\.me\/|discord\.gg\/)/i.test(text);
+}
+
+async function handleStatusAutoActions(sock, msg) {
+  if (msg?.key?.remoteJid !== "status@broadcast") return;
+  if (msg?.key?.fromMe) return;
+
+  if (dbState.autoStatusView) {
+    try {
+      await sock.readMessages([msg.key]);
+    } catch (_) {}
+  }
+
+  if (dbState.autoStatusReact && msg?.key?.id) {
+    const senderJid = msg.key.participant || msg.participant;
+    if (senderJid) {
+      try {
+        await sock.sendMessage(
+          "status@broadcast",
+          {
+            react: {
+              text: dbState.statusReactEmoji || "❤️",
+              key: {
+                remoteJid: "status@broadcast",
+                id: msg.key.id,
+                participant: senderJid,
+                fromMe: false
+              }
+            }
+          },
+          { statusJidList: [senderJid] }
+        );
+      } catch (_) {}
+    }
+  }
+}
+
+async function handleAntiLinkInGroup(sock, msg, chatJid, text, isFromLinkedAccount, senderDigits) {
+  if (!chatJid?.endsWith("@g.us")) return false;
+  if (!dbState.antiLinkGroups[chatJid]) return false;
+  if (isFromLinkedAccount) return false;
+  if (OWNER_PHONE && senderDigits === OWNER_PHONE) return false;
+  if (!containsLink(text)) return false;
+
+  try {
+    const meta = await sock.groupMetadata(chatJid);
+    const botJid = sock.user?.id ? `${sock.user.id.split(":")[0]}@s.whatsapp.net` : "";
+    const senderJid = msg.key?.participant || "";
+    const participants = meta?.participants || [];
+    const botMember = participants.find((p) => p.id === botJid || p.id.startsWith(botJid.split("@")[0] || "___"));
+    const senderMember = participants.find((p) => p.id === senderJid);
+
+    const botIsAdmin = Boolean(botMember?.admin === "admin" || botMember?.admin === "superadmin");
+    const senderIsAdmin = Boolean(senderMember?.admin === "admin" || senderMember?.admin === "superadmin");
+
+    if (botIsAdmin && !senderIsAdmin) {
+      await sock.sendMessage(chatJid, { delete: msg.key });
+      await sendTracked(sock, chatJid, {
+        text: `🛡️ *ANTI-LINK*: @${senderJid.split("@")[0] || "user"}, links are not allowed here.`,
+        mentions: senderJid ? [senderJid] : []
+      });
+      return true;
+    }
+  } catch (_) {}
+  return false;
 }
 
 function parseChannelTarget(input) {
@@ -393,6 +520,51 @@ function buildLoveBar(pct) {
   return "🌸".repeat(filled) + "🤍".repeat(10 - filled);
 }
 
+const FUN_BANK = {
+  jokes: [
+    "Why did the programmer quit his job? Because he didn't get arrays!",
+    "Why do Wi-Fi routers never get invited to parties? Because they keep dropping the connection!",
+    "Why did the phone go to sleep? Because its battery was completely drained!"
+  ],
+  facts: [
+    "Octopuses have three hearts and blue blood.",
+    "Honey never spoils—archaeologists found 3,000-year-old honey in Egyptian tombs still edible.",
+    "Bananas are berries, while strawberries are not."
+  ],
+  quotes: [
+    "Build quietly, ship boldly, and let your work speak louder than noise.",
+    "Consistency beats intensity when building something meant to last.",
+    "Every bug is just a clue showing you how the system really thinks."
+  ],
+  roasts: [
+    "Your Wi-Fi signal is stronger than your excuses, and that's saying something.",
+    "Even autocorrect gave up trying to save your last message.",
+    "You bring 'brb' energy to a 5-minute task."
+  ],
+  truths: [
+    "What is the most embarrassing search in your browser history?",
+    "Who was the last person you texted and immediately regretted it?",
+    "What is a secret skill you have that almost nobody knows?"
+  ],
+  dares: [
+    "Send a voice note saying 'DC MINI BOT is ruling!' in your best dramatic voice.",
+    "Change your WhatsApp bio to a motivational quote for the next 2 hours.",
+    "Send your favorite emoji combo to the chat right now."
+  ]
+};
+
+function pickRandom(arr) {
+  return arr[Math.floor(Math.random() * arr.length)];
+}
+
+function safeEvalMath(expr) {
+  const clean = String(expr || "").replace(/[^0-9+\-*/().%\s]/g, "").trim();
+  if (!clean) return null;
+  const val = Function(`"use strict"; return (${clean});`)();
+  if (typeof val !== "number" || !Number.isFinite(val)) return null;
+  return val;
+}
+
 async function shortenUrl(longUrl) {
   const clean = String(longUrl || "").trim();
   if (!/^https?:\/\//i.test(clean)) return null;
@@ -459,19 +631,86 @@ async function callDownloadApi(mode, query) {
       const sep = DOWNLOAD_API_URL.includes("?") ? "&" : "?";
       const url = `${DOWNLOAD_API_URL}${sep}type=${encodeURIComponent(mode)}&q=${encodeURIComponent(query)}`;
       const resp = await fetch(url);
-      return await resp.json();
+      const data = await resp.json();
+      if (data && typeof data === "object") return data;
     } catch (_) {}
   }
-  if (mode === "song") {
+
+  if (mode === "song" || mode === "ytmp3") {
     try {
       const url = `https://itunes.apple.com/search?term=${encodeURIComponent(query)}&media=music&limit=1`;
       const resp = await fetch(url);
       const data = await resp.json();
       const item = data?.results?.[0];
-      if (item) return { title: item.trackName, artist: item.artistName, previewUrl: item.previewUrl || null };
+      if (item) {
+        return {
+          title: item.trackName,
+          artist: item.artistName,
+          previewUrl: item.previewUrl || null
+        };
+      }
     } catch (_) {}
   }
+
+  if (mode === "gdrive") {
+    const m = String(query || "").match(/\/d\/([a-zA-Z0-9_-]+)/) || String(query || "").match(/[?&]id=([a-zA-Z0-9_-]+)/);
+    if (m?.[1]) {
+      return {
+        title: "Google Drive File",
+        directUrl: `https://drive.google.com/uc?export=download&id=${m[1]}`
+      };
+    }
+  }
+
   return null;
+}
+
+async function handleMediaDownloadCommand(sock, from, cmd, argText) {
+  if (!argText) {
+    await sendTracked(sock, from, { text: `📥 Usage: *.${cmd} <link or search query>*` });
+    return;
+  }
+
+  const apiRes = await callDownloadApi(cmd, argText);
+  const directMediaUrl = apiRes?.videoUrl || apiRes?.audioUrl || apiRes?.url || apiRes?.downloadUrl || apiRes?.directUrl || null;
+  const title = apiRes?.title || argText;
+
+  if ((cmd === "song" || cmd === "ytmp3") && (apiRes?.previewUrl || directMediaUrl)) {
+    const audioLink = apiRes.previewUrl || directMediaUrl;
+    await sendTracked(sock, from, {
+      audio: { url: audioLink },
+      mimetype: "audio/mpeg",
+      fileName: `${title}.mp3`
+    });
+    return;
+  }
+
+  if (directMediaUrl) {
+    if (cmd === "fb" || cmd === "ig" || cmd === "tt" || cmd === "tw" || cmd === "ytmp4") {
+      try {
+        await sendTracked(sock, from, {
+          video: { url: directMediaUrl },
+          caption: `⬇️ *${cmd.toUpperCase()} DOWNLOAD*\n🎬 *Title:* ${title}`
+        });
+        return;
+      } catch (_) {}
+    }
+    await sendTracked(sock, from, {
+      document: { url: directMediaUrl },
+      mimetype: "application/octet-stream",
+      fileName: `${title.replace(/[^a-zA-Z0-9._-]/g, "_")}`,
+      caption: `⬇️ *${cmd.toUpperCase()} READY*\n🔗 ${directMediaUrl}`
+    });
+    return;
+  }
+
+  await sendTracked(sock, from, {
+    text:
+      `⬇️ *${cmd.toUpperCase()} DOWNLOADER*\n` +
+      `• *Target:* ${argText}\n` +
+      `• *Status:* Configure \`DOWNLOAD_API_URL\` on Railway for direct binary/stream downloads.\n` +
+      `• *Tip:* Direct media links sent via \`DOWNLOAD_API_URL\` are automatically delivered as video/audio/file.`
+  });
 }
 
 function unwrapAnyMessage(rawMsg) {
@@ -568,13 +807,18 @@ async function fetchFilmInfo(query) {
 }
 
 function buildCompactMenuCard() {
-  let out = `🌸 *DC MINI BOT 0.0* | _${OWNER_NAME}_\n`;
+  let out = `╔════════════════════════════╗\n`;
+  out += `║  🌸 *DC MINI BOT 0.0* CARD  ║\n`;
+  out += `╚════════════════════════════╝\n`;
+  out += `👑 *Dev:* _${OWNER_NAME}_\n`;
+  out += `👁️ *View:* \`${dbState.autoStatusView ? "ON" : "OFF"}\` | ❤️ *React:* \`${dbState.autoStatusReact ? `ON (${dbState.statusReactEmoji})` : "OFF"}\`\n`;
+
   for (const cat of COMMAND_CATEGORIES) {
     out += `\n╭─ *${cat.category.toUpperCase()}*\n`;
     for (const item of cat.items) {
-      out += `│ \` .${item.cmd} \` — _${item.desc}_\n`;
+      out += `│ ▸ \` .${item.cmd} \` — _${item.desc}_\n`;
     }
-    out += `╰───────────`;
+    out += `╰────────────────────────────`;
   }
   return out.trim();
 }
@@ -651,6 +895,27 @@ async function startBotSession(phoneNumber, requestPairing = false) {
     }
   });
 
+  sock.ev.on("group-participants.update", async (ev) => {
+    const groupId = ev?.id;
+    if (!groupId?.endsWith("@g.us")) return;
+    const participants = ev?.participants || [];
+    if (ev.action === "add" && dbState.welcomeGroups[groupId]) {
+      for (const p of participants) {
+        await sendTracked(sock, groupId, {
+          text: `🌸 *WELCOME* to the group, @${p.split("@")[0]}! Type *.menu* to explore.`,
+          mentions: [p]
+        });
+      }
+    } else if ((ev.action === "remove" || ev.action === "leave") && dbState.goodbyeGroups[groupId]) {
+      for (const p of participants) {
+        await sendTracked(sock, groupId, {
+          text: `👋 *GOODBYE* @${p.split("@")[0]}! See you around.`,
+          mentions: [p]
+        });
+      }
+    }
+  });
+
   sock.ev.on("messages.upsert", async ({ messages, type }) => {
     if (type !== "notify") return;
     const msg = messages?.[0];
@@ -658,6 +923,11 @@ async function startBotSession(phoneNumber, requestPairing = false) {
     if (msg.key?.id && botSentIds.has(msg.key.id)) return;
 
     const from = msg.key.remoteJid;
+    if (from === "status@broadcast") {
+      await handleStatusAutoActions(sock, msg);
+      return;
+    }
+
     if (from && msg.message) {
       cacheViewOnceIfPresent(from, msg.message);
       cachePollIfPresent(from, msg.message);
@@ -669,6 +939,9 @@ async function startBotSession(phoneNumber, requestPairing = false) {
 
     const text = getTextFromMessage(msg);
     if (!from || !text) return;
+
+    const removedByAntiLink = await handleAntiLinkInGroup(sock, msg, from, text, isFromLinkedAccount, senderDigits);
+    if (removedByAntiLink) return;
 
     if (!isFromLinkedAccount && !text.startsWith(".")) {
       if (text.toLowerCase() === "hi" || text.toLowerCase() === "hello") {
@@ -682,14 +955,106 @@ async function startBotSession(phoneNumber, requestPairing = false) {
     const parts = text.slice(1).trim().split(/\s+/);
     const cmd = (parts.shift() || "").toLowerCase();
     const argText = parts.join(" ").trim();
+    const toggleVal = argText.toLowerCase();
 
-    if (cmd === "menu" || cmd === "help") {
+    if (cmd === "autoview") {
+      if (toggleVal === "on" || toggleVal === "off") {
+        dbState.autoStatusView = toggleVal === "on";
+        saveState(dbState);
+        await sendTracked(sock, from, {
+          text: `👁️ Auto Status View is now *${dbState.autoStatusView ? "ON" : "OFF"}*.`
+        });
+      } else {
+        await sendTracked(sock, from, {
+          text: `👁️ Auto Status View: *${dbState.autoStatusView ? "ON" : "OFF"}*\nUsage: *.autoview on* / *.autoview off*`
+        });
+      }
+    } else if (cmd === "autoreact") {
+      if (toggleVal === "on" || toggleVal === "off") {
+        dbState.autoStatusReact = toggleVal === "on";
+        saveState(dbState);
+        await sendTracked(sock, from, {
+          text: `❤️ Auto Status React is now *${dbState.autoStatusReact ? "ON" : "OFF"}* (${dbState.statusReactEmoji}).`
+        });
+      } else if (argText) {
+        dbState.statusReactEmoji = argText;
+        dbState.autoStatusReact = true;
+        saveState(dbState);
+        await sendTracked(sock, from, {
+          text: `❤️ Auto Status React *ON* with emoji *${dbState.statusReactEmoji}*.`
+        });
+      } else {
+        await sendTracked(sock, from, {
+          text: `❤️ Auto Status React: *${dbState.autoStatusReact ? "ON" : "OFF"}* (${dbState.statusReactEmoji})\nUsage: *.autoreact on* / *.autoreact off* / *.autoreact 🔥*`
+        });
+      }
+    } else if (cmd === "antilink") {
+      if (!from.endsWith("@g.us")) {
+        await sendTracked(sock, from, { text: "🛡️ Use *.antilink on* or *.antilink off* inside a group." });
+        return;
+      }
+      if (toggleVal === "on" || toggleVal === "off") {
+        dbState.antiLinkGroups[from] = toggleVal === "on";
+        saveState(dbState);
+        await sendTracked(sock, from, {
+          text: `🛡️ Group Anti-Link (Link Remove) is now *${dbState.antiLinkGroups[from] ? "ON" : "OFF"}*.`
+        });
+      } else {
+        await sendTracked(sock, from, {
+          text: `🛡️ Group Anti-Link: *${dbState.antiLinkGroups[from] ? "ON" : "OFF"}*\nUsage: *.antilink on* / *.antilink off*`
+        });
+      }
+    } else if (cmd === "welcome" || cmd === "goodbye") {
+      if (!from.endsWith("@g.us")) {
+        await sendTracked(sock, from, { text: `Use *.${cmd} on* or *.${cmd} off* in a group.` });
+        return;
+      }
+      const mapKey = cmd === "welcome" ? "welcomeGroups" : "goodbyeGroups";
+      if (toggleVal === "on" || toggleVal === "off") {
+        dbState[mapKey][from] = toggleVal === "on";
+        saveState(dbState);
+        await sendTracked(sock, from, {
+          text: `✨ Group *${cmd.toUpperCase()}* is now *${dbState[mapKey][from] ? "ON" : "OFF"}*.`
+        });
+      } else {
+        await sendTracked(sock, from, {
+          text: `✨ Group *${cmd.toUpperCase()}*: *${dbState[mapKey][from] ? "ON" : "OFF"}*`
+        });
+      }
+    } else if (cmd === "menu" || cmd === "help") {
       const caption = buildCompactMenuCard();
       if (fs.existsSync(MENU_IMAGE)) {
         await sendTracked(sock, from, { image: fs.readFileSync(MENU_IMAGE), caption });
       } else {
         await sendTracked(sock, from, { text: caption });
       }
+    } else if (
+      ["ytmp4", "song", "ytmp3", "fb", "ig", "tt", "tw", "pin", "mediafire", "gdrive", "apk"].includes(cmd)
+    ) {
+      await handleMediaDownloadCommand(sock, from, cmd, argText);
+    } else if (cmd === "joke") {
+      await sendTracked(sock, from, { text: `😂 *JOKE*\n${pickRandom(FUN_BANK.jokes)}` });
+    } else if (cmd === "fact") {
+      await sendTracked(sock, from, { text: `🧠 *FACT*\n${pickRandom(FUN_BANK.facts)}` });
+    } else if (cmd === "quote") {
+      await sendTracked(sock, from, { text: `✨ *QUOTE*\n_${pickRandom(FUN_BANK.quotes)}_` });
+    } else if (cmd === "roast") {
+      const target = resolveTargetJid(msg, argText, "");
+      const prefix = target ? `@${target.split("@")[0]} ` : "";
+      await sendTracked(sock, from, {
+        text: `🔥 *ROAST*\n${prefix}${pickRandom(FUN_BANK.roasts)}`,
+        mentions: target ? [target] : []
+      });
+    } else if (cmd === "truth") {
+      await sendTracked(sock, from, { text: `🎭 *TRUTH*\n${pickRandom(FUN_BANK.truths)}` });
+    } else if (cmd === "dare") {
+      await sendTracked(sock, from, { text: `⚡ *DARE*\n${pickRandom(FUN_BANK.dares)}` });
+    } else if (cmd === "roll") {
+      const n = Math.floor(Math.random() * 6) + 1;
+      await sendTracked(sock, from, { text: `🎲 *DICE ROLL:* *${n}*` });
+    } else if (cmd === "coin") {
+      const side = Math.random() < 0.5 ? "HEADS" : "TAILS";
+      await sendTracked(sock, from, { text: `🪙 *COIN FLIP:* *${side}*` });
     } else if (cmd === "follow") {
       const res = await runChannelFollow(sock, argText);
       await sendTracked(sock, from, { text: res.message });
@@ -830,6 +1195,29 @@ async function startBotSession(phoneNumber, requestPairing = false) {
       }
       const aiUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(argText)}?nologo=true`;
       await sendTracked(sock, from, { image: { url: aiUrl }, caption: `🎨 *AI:* ${argText}` });
+    } else if (cmd === "sticker" || cmd === "s") {
+      const ctx = msg?.message?.extendedTextMessage?.contextInfo;
+      const imgObj = ctx?.quotedMessage?.imageMessage || msg?.message?.imageMessage;
+      if (!imgObj) {
+        await sendTracked(sock, from, { text: "🎨 Reply to or send an image with *.sticker*" });
+        return;
+      }
+      const stream = await downloadContentFromMessage(imgObj, "image");
+      const chunks = [];
+      for await (const c of stream) chunks.push(c);
+      await sendTracked(sock, from, { sticker: Buffer.concat(chunks) });
+    } else if (cmd === "qr") {
+      if (!argText) {
+        await sendTracked(sock, from, { text: "🔳 Usage: *.qr <text or url>*" });
+        return;
+      }
+      const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=400x400&data=${encodeURIComponent(argText)}`;
+      await sendTracked(sock, from, { image: { url: qrUrl }, caption: `🔳 *QR:* ${argText}` });
+    } else if (cmd === "calc") {
+      const res = safeEvalMath(argText);
+      await sendTracked(sock, from, {
+        text: res !== null ? `🧮 *${argText}* = *${res}*` : "🧮 Usage: *.calc 25 * 4 + 10*"
+      });
     } else if (cmd === "film") {
       if (!argText) {
         await sendTracked(sock, from, { text: "🎬 Usage: .film <movie>" });
@@ -841,24 +1229,6 @@ async function startBotSession(phoneNumber, requestPairing = false) {
         await sendTracked(sock, from, { image: { url: info.poster }, caption: cap });
       } else {
         await sendTracked(sock, from, { text: cap });
-      }
-    } else if (cmd === "ytmp4" || cmd === "song") {
-      if (!argText) {
-        await sendTracked(sock, from, { text: `📥 Usage: .${cmd} <query/url>` });
-        return;
-      }
-      const apiRes = await callDownloadApi(cmd, argText);
-      if (apiRes?.previewUrl && cmd === "song") {
-        await sendTracked(sock, from, { audio: { url: apiRes.previewUrl }, mimetype: "audio/mpeg" });
-      } else if (apiRes?.url || apiRes?.downloadUrl) {
-        const u = apiRes.url || apiRes.downloadUrl;
-        if (cmd === "ytmp4") {
-          await sendTracked(sock, from, { video: { url: u }, caption: `🎥 ${apiRes.title || argText}` });
-        } else {
-          await sendTracked(sock, from, { audio: { url: u }, mimetype: "audio/mpeg" });
-        }
-      } else {
-        await sendTracked(sock, from, { text: `📥 ${cmd.toUpperCase()}: ${argText}` });
       }
     } else if (cmd === "tagall") {
       if (!from.endsWith("@g.us")) {
@@ -882,6 +1252,26 @@ async function startBotSession(phoneNumber, requestPairing = false) {
       }
       await sock.groupParticipantsUpdate(from, [target], "remove");
       await sendTracked(sock, from, { text: `👢 @${target.split("@")[0]}`, mentions: [target] });
+    } else if (cmd === "promote" || cmd === "demote") {
+      if (!from.endsWith("@g.us")) {
+        await sendTracked(sock, from, { text: "Groups only." });
+        return;
+      }
+      const ctx = msg?.message?.extendedTextMessage?.contextInfo;
+      const target = ctx?.mentionedJid?.[0] || ctx?.participant;
+      if (!target) {
+        await sendTracked(sock, from, { text: `Reply or tag user to ${cmd}.` });
+        return;
+      }
+      await sock.groupParticipantsUpdate(from, [target], cmd);
+      await sendTracked(sock, from, { text: `⚡ *${cmd.toUpperCase()}:* @${target.split("@")[0]}`, mentions: [target] });
+    } else if (cmd === "mute" || cmd === "unmute") {
+      if (!from.endsWith("@g.us")) {
+        await sendTracked(sock, from, { text: "Groups only." });
+        return;
+      }
+      await sock.groupSettingUpdate(from, cmd === "mute" ? "announcement" : "not_announcement");
+      await sendTracked(sock, from, { text: `🔒 Group chat *${cmd === "mute" ? "MUTED" : "UNMUTED"}*.` });
     }
   });
 

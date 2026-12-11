@@ -3,518 +3,285 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#ec4899" />
+  <title>DC MINI BOT 0.0 — Cyber Console</title>
   <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#090714" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;800&family=Orbitron:wght@700;900&family=Plus+Jakarta+Sans:wght@500;700;800&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet" />
-  <title>DC MINI BOT 0.0 — Cyber Dilishan (D. C. Dilah)</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Orbitron:wght@600;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #07040e;
-      --card: rgba(24, 12, 40, 0.78);
-      --card-2: rgba(36, 16, 56, 0.95);
-      --border: rgba(244, 114, 182, 0.34);
-      --text: #fdf4ff;
-      --muted: #e9d5ff;
-      --rose: #f472b6;
-      --violet: #a855f7;
-      --hack-green: #4ade80;
+      --bg: #070611;
+      --panel: rgba(18, 15, 36, 0.88);
+      --panel-2: rgba(27, 22, 54, 0.92);
+      --border: rgba(236, 72, 153, 0.28);
+      --neon-pink: #f472b6;
+      --neon-cyan: #22d3ee;
+      --neon-violet: #a855f7;
+      --text: #f8fafc;
+      --muted: #94a3b8;
     }
-
     * { box-sizing: border-box; margin: 0; padding: 0; }
-
     body {
       min-height: 100vh;
-      font-family: "Plus Jakarta Sans", system-ui, sans-serif;
-      background:
-        radial-gradient(circle at 15% 12%, rgba(168, 85, 247, 0.34), transparent 45%),
-        radial-gradient(circle at 86% 18%, rgba(236, 72, 153, 0.30), transparent 45%),
-        radial-gradient(circle at 50% 90%, rgba(56, 189, 248, 0.14), transparent 50%),
-        var(--bg);
-      color: var(--text);
-      overflow-x: hidden;
-      position: relative;
-    }
-
-    body::before {
-      content: "";
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      z-index: 1;
-      background: radial-gradient(circle at 50% 35%, rgba(244, 114, 182, 0.08), transparent 60%);
-      animation: ambientPulse 6s ease-in-out infinite alternate;
-    }
-    @keyframes ambientPulse {
-      0% { opacity: 0.55; transform: scale(1); }
-      100% { opacity: 1; transform: scale(1.05); }
-    }
-
-    #petalLayer {
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      z-index: 2;
-      overflow: hidden;
-    }
-    .petal {
-      position: fixed;
-      top: -30px;
-      pointer-events: none;
-      user-select: none;
-      animation: fallPetal linear forwards;
-    }
-    @keyframes fallPetal {
-      0% { transform: translate3d(0, -30px, 0) rotate(0deg); opacity: 0.95; }
-      50% { transform: translate3d(26px, 50vh, 0) rotate(180deg); opacity: 0.85; }
-      100% { transform: translate3d(-24px, 108vh, 0) rotate(360deg); opacity: 0.08; }
-    }
-
-    #splash {
-      position: fixed;
-      inset: 0;
-      z-index: 9999;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      background: radial-gradient(circle at center, #3b0764 0%, #06030b 82%);
-      transition: opacity 0.6s ease, transform 0.6s ease;
-    }
-    #splash.hide { opacity: 0; transform: scale(1.06); pointer-events: none; }
-    .splash-avatar {
-      width: 108px;
-      height: 108px;
-      border-radius: 50%;
-      object-fit: cover;
-      border: 3px solid var(--rose);
-      box-shadow: 0 0 42px rgba(244, 114, 182, 0.65);
-      animation: floatLogo 2.2s ease-in-out infinite;
-    }
-    @keyframes floatLogo {
-      0%, 100% { transform: translateY(0px) scale(1); }
-      50% { transform: translateY(-6px) scale(1.04); }
-    }
-
-    #loginGate {
-      position: fixed;
-      inset: 0;
-      z-index: 600;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-      background: rgba(7, 3, 14, 0.88);
-      backdrop-filter: blur(18px);
-      transition: opacity 0.45s ease, visibility 0.45s ease;
-    }
-    #loginGate.unlocked { opacity: 0; visibility: hidden; pointer-events: none; }
-    .login-box {
-      width: 100%;
-      max-width: 400px;
-      padding: 24px 20px;
-      border-radius: 24px;
-      background: var(--card-2);
-      border: 1px solid var(--border);
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
-    }
-
-    .container {
-      position: relative;
-      z-index: 5;
-      max-width: 980px;
-      margin: 0 auto;
-      padding: 18px 16px 52px;
-    }
-
-    .header-card {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 16px 18px;
-      border-radius: 22px;
-      background: var(--card);
-      border: 1px solid var(--border);
-      backdrop-filter: blur(16px);
-      margin-bottom: 14px;
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
-    }
-    .brand-row { display: flex; align-items: center; gap: 12px; }
-    .brand-pic {
-      width: 58px;
-      height: 58px;
-      border-radius: 50%;
-      object-fit: cover;
-      border: 2px solid var(--rose);
-      box-shadow: 0 0 22px rgba(244, 114, 182, 0.45);
-    }
-    .brand-title {
-      font-family: "Orbitron", sans-serif;
-      font-weight: 900;
-      font-size: 1rem;
-      letter-spacing: 1px;
-    }
-
-    /* Animated Tab Bar */
-    .tab-bar {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 8px;
-      padding: 8px;
-      border-radius: 20px;
-      background: rgba(18, 10, 28, 0.9);
-      border: 1px solid var(--border);
-      margin-bottom: 18px;
-    }
-    .tab-btn {
-      padding: 11px 8px;
-      border-radius: 14px;
-      border: 1px solid transparent;
-      background: transparent;
-      color: var(--muted);
       font-family: "Rajdhani", sans-serif;
-      font-weight: 700;
-      font-size: 0.92rem;
-      letter-spacing: 0.5px;
-      cursor: pointer;
-      transition: all 0.25s ease;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 15% 10%, rgba(236, 72, 153, 0.18), transparent 40%),
+        radial-gradient(circle at 85% 15%, rgba(34, 211, 238, 0.14), transparent 42%),
+        radial-gradient(circle at 50% 90%, rgba(168, 85, 247, 0.16), transparent 45%),
+        var(--bg);
+      padding: 18px 14px 48px;
     }
-    .tab-btn:hover { color: #fff; border-color: rgba(244, 114, 182, 0.3); transform: translateY(-1px); }
-    .tab-btn.active {
-      background: linear-gradient(135deg, #db2777, #9333ea);
-      color: #ffffff;
-      box-shadow: 0 8px 22px rgba(219, 39, 119, 0.42);
-      transform: translateY(-1px);
-    }
-
-    .tab-page { display: none; animation: tabReveal 0.32s cubic-bezier(0.2, 0.8, 0.2, 1); }
-    .tab-page.active { display: block; }
-    @keyframes tabReveal {
-      from { opacity: 0; transform: translateY(10px) scale(0.99); }
-      to { opacity: 1; transform: translateY(0) scale(1); }
-    }
-
-    .banner-stage {
-      position: relative;
-      height: 200px;
-      border-radius: 22px;
-      overflow: hidden;
+    .wrap { max-width: 1020px; margin: 0 auto; }
+    .hero {
+      background: linear-gradient(135deg, rgba(24, 19, 48, 0.95), rgba(14, 11, 29, 0.95));
       border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 20px;
+      box-shadow: 0 0 35px rgba(236, 72, 153, 0.16);
       margin-bottom: 16px;
-      box-shadow: 0 18px 42px rgba(147, 51, 234, 0.25);
+      position: relative;
+      overflow: hidden;
     }
-    .banner-track {
+    .hero::after {
+      content: "";
       position: absolute;
       inset: 0;
-      width: 130%;
-      height: 100%;
-      background: url("/banner.png") center/cover no-repeat;
-      animation: bannerPan 14s ease-in-out infinite alternate;
+      background: linear-gradient(90deg, transparent, rgba(34, 211, 238, 0.08), transparent);
+      transform: translateX(-100%);
+      animation: sweep 5s infinite linear;
+      pointer-events: none;
     }
-    @keyframes bannerPan {
-      0% { transform: translateX(0%) scale(1.04); }
-      100% { transform: translateX(-20%) scale(1.08); }
-    }
-    .banner-overlay {
-      position: relative;
-      z-index: 2;
-      height: 100%;
-      padding: 18px;
-      display: flex;
-      flex-direction: column;
-      justify-content: flex-end;
-      background: linear-gradient(180deg, rgba(9,5,16,0.12) 0%, rgba(9,5,16,0.9) 100%);
-    }
-    .banner-title {
-      font-family: "Orbitron", sans-serif;
-      font-size: 1.45rem;
-      font-weight: 900;
-    }
-
-    .card {
-      padding: 20px;
-      border-radius: 22px;
-      background: var(--card);
-      border: 1px solid var(--border);
-      backdrop-filter: blur(16px);
-      margin-bottom: 16px;
-      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.35);
-    }
-
-    /* Premium Animated Buttons */
-    .btn {
-      position: relative;
-      overflow: hidden;
+    @keyframes sweep { 100% { transform: translateX(100%); } }
+    .badge {
       display: inline-flex;
       align-items: center;
-      justify-content: center;
       gap: 7px;
-      padding: 11px 16px;
-      border-radius: 14px;
-      border: 1px solid rgba(255,255,255,0.18);
-      background: rgba(255,255,255,0.09);
-      color: var(--text);
-      font-family: "Rajdhani", sans-serif;
-      font-weight: 700;
-      font-size: 0.94rem;
-      letter-spacing: 0.4px;
-      text-decoration: none;
-      cursor: pointer;
-      transition: transform 0.22s ease, box-shadow 0.22s ease, filter 0.22s ease;
-    }
-    .btn::after {
-      content: "";
-      position: absolute;
-      top: 0;
-      left: -120%;
-      width: 65%;
-      height: 100%;
-      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.28), transparent);
-      transform: skewX(-22deg);
-      transition: left 0.55s ease;
-    }
-    .btn:hover::after { left: 150%; }
-    .btn:hover { transform: translateY(-2px) scale(1.01); box-shadow: 0 10px 24px rgba(244, 114, 182, 0.32); }
-    .btn:active { transform: translateY(0px) scale(0.98); }
-
-    .btn-rose {
-      background: linear-gradient(135deg, #ec4899, #9333ea);
-      border: none;
-      box-shadow: 0 6px 20px rgba(236, 72, 153, 0.35);
-      animation: btnGlow 3.2s ease-in-out infinite;
-    }
-    @keyframes btnGlow {
-      0%, 100% { box-shadow: 0 6px 20px rgba(236, 72, 153, 0.32); }
-      50% { box-shadow: 0 8px 28px rgba(168, 85, 247, 0.52); }
-    }
-    .btn-wa { background: linear-gradient(135deg, #16a34a, #059669); border: none; }
-    .btn-tg { background: linear-gradient(135deg, #0284c7, #2563eb); border: none; }
-    .btn-copy { background: rgba(56, 189, 248, 0.18); border-color: rgba(56, 189, 248, 0.5); color: #bae6fd; }
-
-    input {
-      width: 100%;
-      padding: 12px 14px;
-      border-radius: 13px;
-      border: 1px solid rgba(244,114,182,0.34);
-      background: rgba(11, 6, 20, 0.88);
-      color: var(--text);
       font-family: "JetBrains Mono", monospace;
-      margin-top: 8px;
+      font-size: 0.72rem;
+      color: var(--neon-cyan);
+      background: rgba(34, 211, 238, 0.1);
+      border: 1px solid rgba(34, 211, 238, 0.35);
+      padding: 4px 11px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    h1 {
+      font-family: "Orbitron", sans-serif;
+      font-size: clamp(1.35rem, 3.4vw, 2.1rem);
+      font-weight: 900;
+      letter-spacing: 0.05em;
+      background: linear-gradient(90deg, #f9a8d4, #f472b6, #22d3ee);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .sub { color: var(--muted); font-size: 1rem; margin-top: 4px; }
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .tab-btn {
+      font-family: "Orbitron", sans-serif;
+      font-size: 0.76rem;
+      font-weight: 700;
+      padding: 11px 8px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--muted);
+      cursor: pointer;
+      transition: 0.22s ease;
+    }
+    .tab-btn.active, .tab-btn:hover {
+      color: #fff;
+      border-color: var(--neon-pink);
+      background: linear-gradient(135deg, rgba(244, 114, 182, 0.22), rgba(168, 85, 247, 0.2));
+      box-shadow: 0 0 18px rgba(244, 114, 182, 0.25);
+      transform: translateY(-1px);
+    }
+    .view { display: none; }
+    .view.active { display: block; animation: fadeIn 0.24s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+    .search-row {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .input {
+      width: 100%;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.92rem;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      background: rgba(11, 9, 24, 0.9);
+      color: #fff;
       outline: none;
     }
+    .input:focus { border-color: var(--neon-cyan); box-shadow: 0 0 12px rgba(34, 211, 238, 0.25); }
 
-    .code-box {
-      margin-top: 14px;
-      padding: 16px;
-      border-radius: 16px;
-      background: rgba(6, 3, 12, 0.88);
-      border: 1px dashed rgba(244,114,182,0.55);
-      text-align: center;
-      min-height: 78px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-    }
-    .code-num {
-      font-family: "JetBrains Mono", monospace;
-      font-size: 1.65rem;
-      font-weight: 800;
-      letter-spacing: 5px;
-      color: #f9a8d4;
-    }
-
-    /* Distinct Fonts for Category, Command, and Description */
-    .cat-grid {
+    .cards-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(225px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(285px, 1fr));
       gap: 14px;
     }
-    .cat-box {
-      padding: 15px;
-      border-radius: 18px;
-      background: rgba(18, 10, 32, 0.82);
-      border: 1px solid rgba(244,114,182,0.24);
-      transition: transform 0.22s ease, border-color 0.22s ease;
+    .cat-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+      transition: transform 0.2s ease, border-color 0.2s ease;
     }
-    .cat-box:hover { transform: translateY(-3px); border-color: rgba(244, 114, 182, 0.55); }
-    .cat-head {
+    .cat-card:hover { transform: translateY(-3px); border-color: var(--neon-cyan); }
+    .cat-title {
       font-family: "Orbitron", sans-serif;
-      font-weight: 700;
-      color: #f9a8d4;
-      font-size: 0.85rem;
-      letter-spacing: 0.8px;
+      font-size: 0.86rem;
+      color: var(--neon-pink);
+      letter-spacing: 0.06em;
+      padding-bottom: 8px;
       margin-bottom: 10px;
-      padding-bottom: 6px;
-      border-bottom: 1px solid rgba(244,114,182,0.2);
-    }
-    .cmd-line {
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
       display: flex;
-      align-items: baseline;
       justify-content: space-between;
+      align-items: center;
+    }
+    .cmd-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 8px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.025);
+      margin-bottom: 6px;
       gap: 8px;
-      padding: 5px 0;
-      border-bottom: 1px dashed rgba(255,255,255,0.07);
     }
-    .cmd-tag {
+    .cmd-item:last-child { margin-bottom: 0; }
+    .cmd-code {
       font-family: "JetBrains Mono", monospace;
-      font-weight: 800;
-      font-size: 0.82rem;
-      color: #67e8f9;
+      font-size: 0.8rem;
+      color: var(--neon-cyan);
+      font-weight: 700;
+      white-space: nowrap;
     }
-    .cmd-info {
-      font-family: "Rajdhani", sans-serif;
-      font-weight: 600;
-      font-size: 0.88rem;
-      color: #f5d0fe;
-      text-align: right;
-    }
+    .cmd-desc { font-size: 0.9rem; color: #cbd5e1; text-align: right; }
 
-    .cyber-hack-card {
-      padding: 20px;
-      border-radius: 22px;
-      background: linear-gradient(145deg, rgba(4, 15, 10, 0.95), rgba(6, 24, 16, 0.92));
-      border: 1px solid rgba(34, 197, 94, 0.48);
-      font-family: "JetBrains Mono", monospace;
-      margin-bottom: 16px;
-      box-shadow: 0 0 28px rgba(34, 197, 94, 0.16);
+    .box {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      max-width: 580px;
     }
-    .cyber-heading {
+    .btn {
       font-family: "Orbitron", sans-serif;
-      font-size: 1.35rem;
-      font-weight: 900;
-      letter-spacing: 2px;
-      color: var(--hack-green);
+      font-size: 0.8rem;
+      font-weight: 700;
+      padding: 12px 16px;
+      border-radius: 12px;
+      border: none;
+      cursor: pointer;
+      transition: 0.2s ease;
+    }
+    .btn-primary {
+      background: linear-gradient(90deg, #ec4899, #a855f7);
+      color: #fff;
+      box-shadow: 0 0 18px rgba(236, 72, 153, 0.35);
+    }
+    .btn-primary:hover { filter: brightness(1.08); transform: translateY(-1px); }
+    .btn-copy { background: rgba(34, 211, 238, 0.16); color: var(--neon-cyan); border: 1px solid rgba(34, 211, 238, 0.4); }
+    .code-num {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 1.55rem;
+      letter-spacing: 0.14em;
+      color: #86efac;
+      margin: 12px 0;
+    }
+    .sup-links { display: grid; gap: 10px; margin-top: 12px; }
+    .sup-btn {
+      display: block;
+      text-decoration: none;
+      font-family: "Orbitron", sans-serif;
+      font-size: 0.8rem;
+      padding: 13px 15px;
+      border-radius: 12px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: #fff;
+      transition: 0.2s ease;
+    }
+    .sup-btn:hover { border-color: var(--neon-cyan); transform: translateX(3px); }
+    .dev-card {
+      background: linear-gradient(145deg, rgba(28, 22, 58, 0.95), rgba(13, 10, 27, 0.95));
+      border: 1px solid rgba(34, 211, 238, 0.35);
+      border-radius: 18px;
+      padding: 20px;
+      max-width: 620px;
+    }
+    .dev-tag {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.76rem;
+      color: #f9a8d4;
+      margin-bottom: 6px;
     }
   </style>
 </head>
 <body>
-  <div id="petalLayer"></div>
-
-  <div id="splash">
-    <img class="splash-avatar" src="/menu.png" alt="DC MINI BOT 0.0" />
-    <div style="margin-top:14px;font-family:'Orbitron',sans-serif;font-size:1.35rem;font-weight:900;color:#fbcfe8;">DC MINI BOT 0.0</div>
-    <div style="margin-top:4px;color:#d8b4fe;font-size:0.84rem;">Cyber Dilishan (D. C. Dilah)</div>
-  </div>
-
-  <div id="loginGate">
-    <form class="login-box" onsubmit="loginSubmit(event)">
-      <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
-        <img src="/menu.png" alt="Logo" style="width:42px;height:42px;border-radius:50%;object-fit:cover;border:2px solid #f472b6;" />
-        <div>
-          <h2 style="font-family:'Orbitron',sans-serif;font-size:1.1rem;">DC MINI BOT 0.0</h2>
-          <div style="font-size:0.76rem;color:#d8b4fe;">Cyber Dilishan (D. C. Dilah)</div>
-        </div>
-      </div>
-      <input id="uInput" type="text" placeholder="Operator name or email" required />
-      <input id="pInput" type="password" placeholder="Access key" required />
-      <div style="display:flex;gap:8px;margin-top:14px;">
-        <button class="btn btn-rose" style="flex:1;" type="submit">🌸 Enter</button>
-        <button class="btn" type="button" onclick="quickLogin()">⚡ Demo</button>
-      </div>
-    </form>
-  </div>
-
-  <div class="container">
-    <header class="header-card">
-      <div class="brand-row">
-        <img class="brand-pic" src="/menu.png" alt="DC MINI BOT" />
-        <div>
-          <div class="brand-title">DC MINI BOT 0.0</div>
-          <div style="font-size:0.8rem;color:#d8b4fe;">Cyber Dilishan (D. C. Dilah)</div>
-        </div>
-      </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <a class="btn btn-wa" href="https://chat.whatsapp.com/Jk1R7GckPptJ0gbcjx6NPf?s=cl&p=a&iam=2" target="_blank" rel="noopener">👥 WA Group</a>
-        <a class="btn btn-tg" href="https://t.me/Dc_sell_store" target="_blank" rel="noopener">📣 Telegram</a>
-      </div>
+  <div class="wrap">
+    <header class="hero">
+      <div class="badge">● DC MINI BOT 0.0 • FIRESTORE + RAILPACK READY</div>
+      <h1>DC MINI BOT 0.0</h1>
+      <p class="sub">Card Command Console • Multi-Platform Downloader • Fun &amp; Guard Toggles • Live Pairing</p>
     </header>
 
-    <nav class="tab-bar">
-      <button class="tab-btn active" data-tab="homeTab" onclick="switchTab('homeTab', this)">🏠 Home</button>
-      <button class="tab-btn" data-tab="pairTab" onclick="switchTab('pairTab', this)">🔗 Pairing</button>
-      <button class="tab-btn" data-tab="supportTab" onclick="switchTab('supportTab', this)">🛠 Support</button>
-      <button class="tab-btn" data-tab="teamTab" onclick="switchTab('teamTab', this)">🛡 Team & Dev</button>
+    <nav class="tabs">
+      <button class="tab-btn active" data-tab="home" onclick="switchTab('home')">Cards</button>
+      <button class="tab-btn" data-tab="pair" onclick="switchTab('pair')">Pairing</button>
+      <button class="tab-btn" data-tab="support" onclick="switchTab('support')">Support</button>
+      <button class="tab-btn" data-tab="team" onclick="switchTab('team')">Team/Dev</button>
     </nav>
 
-    <!-- TAB 1: HOME -->
-    <section id="homeTab" class="tab-page active">
-      <div class="banner-stage">
-        <div class="banner-track"></div>
-        <div class="banner-overlay">
-          <div style="font-size:0.75rem;font-weight:800;color:#fbcfe8;">🌸 BLOSSOM EDITION • LIVE</div>
-          <div class="banner-title">DC MINI BOT 0.0</div>
-          <div style="font-size:0.82rem;color:#f5d0fe;">Cyber Dilishan (D. C. Dilah) • +94 76 552 9447</div>
-        </div>
+    <section id="tab-home" class="view active">
+      <div class="search-row">
+        <input id="cmdSearch" class="input" type="text" placeholder="Search command or feature (e.g. fb, ig, tt, joke, autoview, antilink)..." oninput="renderCards()" />
       </div>
+      <div id="cardsGrid" class="cards-grid"></div>
+    </section>
 
-      <div class="card">
-        <div style="font-family:'Orbitron',sans-serif;font-weight:700;font-size:0.95rem;margin-bottom:14px;">📜 COMMAND DECK</div>
-        <div class="cat-grid" id="homeCats"></div>
+    <section id="tab-pair" class="view">
+      <div class="box">
+        <h2 style="font-family:Orbitron,sans-serif;font-size:1rem;color:var(--neon-cyan);margin-bottom:8px;">WHATSAPP PAIRING CODE</h2>
+        <p style="color:var(--muted);margin-bottom:12px;">Enter WhatsApp number with country code (example: <code>94765529447</code>).</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <input id="phoneField" class="input" type="tel" placeholder="94765529447" style="flex:1;min-width:200px;" />
+          <button id="pairActionBtn" class="btn btn-primary" type="button" onclick="pairNumber()">Generate Code</button>
+        </div>
+        <div id="pairResult" style="margin-top:12px;"></div>
       </div>
     </section>
 
-    <!-- TAB 2: PAIRING -->
-    <section id="pairTab" class="tab-page">
-      <div class="card">
-        <h2 style="font-family:'Orbitron',sans-serif;font-size:1.02rem;margin-bottom:6px;">🔗 WHATSAPP PAIRING CODE</h2>
-        <p style="font-size:0.84rem;color:#d8b4fe;">Enter number with country code (e.g. 94765529447).</p>
-        <div style="display:flex;gap:10px;align-items:center;">
-          <input id="phoneField" type="tel" placeholder="94765529447" />
-          <button class="btn btn-rose" style="margin-top:8px;" id="pairActionBtn" onclick="pairNumber()">Get Code</button>
-        </div>
-        <div class="code-box" id="pairResult">
-          <span style="font-size:0.84rem;color:#d8b4fe;">Generate a code to copy it automatically</span>
-        </div>
-      </div>
-    </section>
-
-    <!-- TAB 3: CONTACT SUPPORT -->
-    <section id="supportTab" class="tab-page">
-      <div class="card">
-        <h2 style="font-family:'Orbitron',sans-serif;font-size:1.02rem;margin-bottom:12px;">🛠 CONTACT SUPPORT</h2>
-        <div style="display:flex;flex-wrap:wrap;gap:10px;">
-          <a class="btn btn-wa" href="https://wa.me/94765529447" target="_blank" rel="noopener">📞 WhatsApp (+94 76 552 9447)</a>
-          <a class="btn btn-rose" href="https://chat.whatsapp.com/Jk1R7GckPptJ0gbcjx6NPf?s=cl&p=a&iam=2" target="_blank" rel="noopener">👥 WhatsApp Group</a>
-          <a class="btn btn-tg" href="https://t.me/Dc_sell_store" target="_blank" rel="noopener">📣 Telegram Channel</a>
+    <section id="tab-support" class="view">
+      <div class="box">
+        <h2 style="font-family:Orbitron,sans-serif;font-size:1rem;color:var(--neon-pink);margin-bottom:6px;">DIRECT SUPPORT CHANNELS</h2>
+        <p style="color:var(--muted);">Connect with official community, Telegram, or owner WhatsApp.</p>
+        <div class="sup-links">
+          <a class="sup-btn" href="https://chat.whatsapp.com/Jk1R7GckPptJ0gbcjx6NPf?s=cl&p=a&iam=2" target="_blank" rel="noopener">👥 Official WhatsApp Group</a>
+          <a class="sup-btn" href="https://t.me/Dc_sell_store" target="_blank" rel="noopener">✈️ Telegram Channel (@Dc_sell_store)</a>
+          <a class="sup-btn" href="https://wa.me/94765529447" target="_blank" rel="noopener">👑 Owner WhatsApp (+94 76 552 9447)</a>
         </div>
       </div>
     </section>
 
-    <!-- TAB 4: TEAM & DEVELOPER -->
-    <section id="teamTab" class="tab-page">
-      <div class="cyber-hack-card">
-        <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
-          <img src="/team.png" alt="Dark Cyber" onerror="this.src='/menu.png'" style="width:74px;height:74px;border-radius:16px;object-fit:cover;border:2px solid #4ade80;" />
-          <div>
-            <div class="cyber-heading">DARK CYBER</div>
-            <div style="color:#bbf7d0;font-size:0.84rem;margin-top:4px;">
-              &gt; Hacking Team • Leader: Cyber Dilishan (D. C. Dilah)
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="card">
-        <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:12px;">
-          <img src="/owner.png" alt="Cyber Dilishan (D. C. Dilah)" onerror="this.src='/menu.png'" style="width:78px;height:78px;border-radius:18px;object-fit:cover;border:2px solid #f472b6;" />
-          <div>
-            <div style="font-family:'Orbitron',sans-serif;font-size:0.72rem;font-weight:700;color:#f9a8d4;">OWNER &amp; DEVELOPER</div>
-            <h2 style="font-size:1.25rem;">Cyber Dilishan (D. C. Dilah)</h2>
-            <div style="font-family:'JetBrains Mono',monospace;font-size:0.84rem;color:#fbcfe8;">+94 76 552 9447</div>
-          </div>
-        </div>
-        <p style="font-size:0.88rem;color:#d8b4fe;line-height:1.5;margin-bottom:14px;">
-          Software &amp; web developer, Ethical Hacking Engineer, and leader/owner of the Dark Cyber team.
-        </p>
-        <div style="display:flex;flex-wrap:wrap;gap:10px;">
-          <a class="btn btn-wa" href="https://wa.me/94765529447" target="_blank" rel="noopener">💬 WhatsApp</a>
-          <a class="btn btn-tg" href="https://t.me/Dc_sell_store" target="_blank" rel="noopener">📣 Telegram Channel</a>
-        </div>
+    <section id="tab-team" class="view">
+      <div class="dev-card">
+        <div class="dev-tag">&lt;DARK CYBER ENGINEERING /&gt;</div>
+        <h2 style="font-family:Orbitron,sans-serif;font-size:1.25rem;color:#fff;">Cyber Dilishan (D. C. Dilah)</h2>
+        <p style="color:var(--neon-cyan);font-family:'JetBrains Mono',monospace;font-size:0.82rem;margin:6px 0 12px;">Software &amp; Web Developer • Ethical Hacking Engineer • DC Mini Bot Architect</p>
+        <p style="color:#cbd5e1;line-height:1.55;">Engineered with modular Baileys session handling, Firestore chunk persistence, on/off status &amp; anti-link guards, multi-source media downloaders, and fun group utilities.</p>
       </div>
     </section>
   </div>
@@ -527,95 +294,116 @@
       {
         category: "Core",
         items: [
-          { cmd: "menu", desc: "Menu card" },
+          { cmd: "menu", desc: "Card menu" },
           { cmd: "alive", desc: "Bot status" },
           { cmd: "ping", desc: "Speed test" },
-          { cmd: "owner", desc: "Dev info" },
+          { cmd: "owner", desc: "Dev profile" },
           { cmd: "group", desc: "WA group" },
-          { cmd: "pair", desc: "Pair num" }
+          { cmd: "pair", desc: "Pair number" }
         ]
       },
       {
-        category: "Fun & Sport",
+        category: "Auto & Guard",
         items: [
-          { cmd: "score", desc: "Live score" },
-          { cmd: "ship", desc: "Love meter" }
+          { cmd: "autoview on/off", desc: "Auto view status" },
+          { cmd: "autoreact on/off", desc: "Auto react status" },
+          { cmd: "antilink on/off", desc: "Remove group links" },
+          { cmd: "welcome on/off", desc: "Group welcome" },
+          { cmd: "goodbye on/off", desc: "Group goodbye" }
+        ]
+      },
+      {
+        category: "Download",
+        items: [
+          { cmd: "ytmp4", desc: "YouTube video DL" },
+          { cmd: "song", desc: "Audio / MP3 DL" },
+          { cmd: "ytmp3", desc: "YT audio DL" },
+          { cmd: "fb", desc: "Facebook video DL" },
+          { cmd: "ig", desc: "Instagram media DL" },
+          { cmd: "tt", desc: "TikTok video DL" },
+          { cmd: "tw", desc: "Twitter / X DL" },
+          { cmd: "pin", desc: "Pinterest media DL" },
+          { cmd: "mediafire", desc: "MediaFire file DL" },
+          { cmd: "gdrive", desc: "GDrive direct DL" },
+          { cmd: "apk", desc: "APK finder DL" }
+        ]
+      },
+      {
+        category: "Fun",
+        items: [
+          { cmd: "score", desc: "Live cricket score" },
+          { cmd: "ship", desc: "Love meter" },
+          { cmd: "joke", desc: "Random joke" },
+          { cmd: "fact", desc: "Cool fact" },
+          { cmd: "quote", desc: "Daily quote" },
+          { cmd: "roast", desc: "Fun roast" },
+          { cmd: "truth", desc: "Truth prompt" },
+          { cmd: "dare", desc: "Dare challenge" },
+          { cmd: "roll", desc: "Roll dice 1-6" },
+          { cmd: "coin", desc: "Flip coin" }
+        ]
+      },
+      {
+        category: "Channel & Poll",
+        items: [
+          { cmd: "follow", desc: "Follow channel" },
+          { cmd: "react", desc: "Bulk channel react" },
+          { cmd: "vote", desc: "Bulk poll vote" }
         ]
       },
       {
         category: "Tools & AI",
         items: [
-          { cmd: "pp", desc: "Get DP" },
-          { cmd: "vv", desc: "View-once" },
-          { cmd: "pdf", desc: "Img to PDF" },
-          { cmd: "link", desc: "Short URL" },
-          { cmd: "ai", desc: "AI photo" }
+          { cmd: "pp", desc: "Get profile DP" },
+          { cmd: "vv", desc: "View-once media" },
+          { cmd: "pdf", desc: "Image to PDF" },
+          { cmd: "link", desc: "Shorten URL" },
+          { cmd: "ai", desc: "AI image gen" },
+          { cmd: "sticker", desc: "Image to sticker" },
+          { cmd: "qr", desc: "Text to QR image" },
+          { cmd: "calc", desc: "Math calculator" }
         ]
       },
       {
         category: "Media & Group",
         items: [
-          { cmd: "film", desc: "Movie info" },
-          { cmd: "ytmp4", desc: "Video DL" },
-          { cmd: "song", desc: "Audio DL" },
-          { cmd: "tagall", desc: "Tag all" },
-          { cmd: "kick", desc: "Kick user" }
+          { cmd: "film", desc: "Movie info card" },
+          { cmd: "tagall", desc: "Tag all members" },
+          { cmd: "kick", desc: "Remove member" },
+          { cmd: "promote", desc: "Make group admin" },
+          { cmd: "demote", desc: "Remove admin" },
+          { cmd: "mute", desc: "Admins only chat" },
+          { cmd: "unmute", desc: "All members chat" }
         ]
       }
     ];
 
-    function spawnPetals() {
-      const layer = document.getElementById("petalLayer");
-      const glyphs = ["🌸", "🌷", "🍃", "🌺"];
-      setInterval(() => {
-        if (!layer || layer.children.length > 26) return;
-        const p = document.createElement("div");
-        p.className = "petal";
-        p.textContent = glyphs[Math.floor(Math.random() * glyphs.length)];
-        p.style.left = `${Math.random() * 100}vw`;
-        p.style.fontSize = `${14 + Math.random() * 11}px`;
-        const dur = 6 + Math.random() * 6;
-        p.style.animationDuration = `${dur}s`;
-        layer.appendChild(p);
-        setTimeout(() => p.remove(), dur * 1000);
-      }, 650);
+    function switchTab(name) {
+      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
+      document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === `tab-${name}`));
     }
 
-    function switchTab(tabId, btn) {
-      document.querySelectorAll(".tab-page").forEach((p) => p.classList.remove("active"));
-      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
-      document.getElementById(tabId)?.classList.add("active");
-      btn?.classList.add("active");
-    }
-
-    window.addEventListener("load", () => {
-      spawnPetals();
-      if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
-      setTimeout(() => document.getElementById("splash")?.classList.add("hide"), 1150);
-      if (localStorage.getItem("dc_bot_logged") === "1") {
-        document.getElementById("loginGate")?.classList.add("unlocked");
-      }
-      document.getElementById("homeCats").innerHTML = CATEGORIES.map((c) => `
-        <div class="cat-box">
-          <div class="cat-head">${c.category}</div>
-          ${c.items.map((i) => `
-            <div class="cmd-line">
-              <span class="cmd-tag">.${i.cmd}</span>
-              <span class="cmd-info">${i.desc}</span>
-            </div>
-          `).join("")}
-        </div>
-      `).join("");
-    });
-
-    function loginSubmit(e) {
-      e.preventDefault();
-      localStorage.setItem("dc_bot_logged", "1");
-      document.getElementById("loginGate")?.classList.add("unlocked");
-    }
-    function quickLogin() {
-      localStorage.setItem("dc_bot_logged", "1");
-      document.getElementById("loginGate")?.classList.add("unlocked");
+    function renderCards() {
+      const q = (document.getElementById("cmdSearch")?.value || "").trim().toLowerCase();
+      const grid = document.getElementById("cardsGrid");
+      const html = CATEGORIES.map((cat) => {
+        const filtered = q
+          ? cat.items.filter((i) => i.cmd.toLowerCase().includes(q) || i.desc.toLowerCase().includes(q) || cat.category.toLowerCase().includes(q))
+          : cat.items;
+        if (!filtered.length) return "";
+        return `
+          <div class="cat-card">
+            <div class="cat-title"><span>${cat.category.toUpperCase()}</span><span>${filtered.length}</span></div>
+            ${filtered.map((item) => `
+              <div class="cmd-item">
+                <span class="cmd-code">.${item.cmd}</span>
+                <span class="cmd-desc">${item.desc}</span>
+              </div>
+            `).join("")}
+          </div>
+        `;
+      }).join("");
+      grid.innerHTML = html || `<div class="box" style="color:var(--muted);">No matching commands found.</div>`;
     }
 
     async function copyCode() {
@@ -657,7 +445,7 @@
             <div class="code-num">${data.code}</div>
             <div style="display:flex;gap:8px;align-items:center;">
               <button class="btn btn-copy" type="button" onclick="copyCode()">📋 Copy Code</button>
-              <span id="copyStatus" style="font-size:0.78rem;color:#86efac;">Auto-copying...</span>
+              <span id="copyStatus" style="font-size:0.82rem;color:#86efac;">Auto-copying...</span>
             </div>
           `;
           copyCode();
@@ -670,6 +458,8 @@
         btn.disabled = false;
       }
     }
+
+    renderCards();
   </script>
 </body>
 </html>

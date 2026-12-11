@@ -1,14 +1,9 @@
 {
   "name": "DC MINI BOT 0.0",
-  "short_name": "DC MINI BOT",
+  "short_name": "DC Mini Bot",
   "start_url": "/",
-  "scope": "/",
   "display": "standalone",
-  "background_color": "#090510",
-  "theme_color": "#ec4899",
-  "orientation": "portrait-primary",
-  "icons": [
-    { "src": "/menu.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/menu.png", "sizes": "512x512", "type": "image/png" }
-  ]
+  "background_color": "#070611",
+  "theme_color": "#070611",
+  "icons": []
 }
