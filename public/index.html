@@ -5,29 +5,50 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#ec4899" />
   <link rel="manifest" href="/manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;800&family=Orbitron:wght@700;900&family=Plus+Jakarta+Sans:wght@500;700;800&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet" />
   <title>DC MINI BOT 0.0 — Cyber Dilishan (D. C. Dilah)</title>
   <style>
     :root {
-      --bg: #090510;
-      --card: rgba(24, 14, 38, 0.78);
-      --card-2: rgba(36, 18, 54, 0.94);
-      --border: rgba(244, 114, 182, 0.3);
-      --text: #fdf2f8;
-      --muted: #d8b4fe;
+      --bg: #07040e;
+      --card: rgba(24, 12, 40, 0.78);
+      --card-2: rgba(36, 16, 56, 0.95);
+      --border: rgba(244, 114, 182, 0.34);
+      --text: #fdf4ff;
+      --muted: #e9d5ff;
       --rose: #f472b6;
+      --violet: #a855f7;
       --hack-green: #4ade80;
     }
 
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
 
     body {
       min-height: 100vh;
-      background: radial-gradient(circle at 20% 10%, #3b0764 0%, transparent 45%),
-                  radial-gradient(circle at 85% 20%, #831843 0%, transparent 45%),
-                  var(--bg);
+      font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+      background:
+        radial-gradient(circle at 15% 12%, rgba(168, 85, 247, 0.34), transparent 45%),
+        radial-gradient(circle at 86% 18%, rgba(236, 72, 153, 0.30), transparent 45%),
+        radial-gradient(circle at 50% 90%, rgba(56, 189, 248, 0.14), transparent 50%),
+        var(--bg);
       color: var(--text);
       overflow-x: hidden;
       position: relative;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+      background: radial-gradient(circle at 50% 35%, rgba(244, 114, 182, 0.08), transparent 60%);
+      animation: ambientPulse 6s ease-in-out infinite alternate;
+    }
+    @keyframes ambientPulse {
+      0% { opacity: 0.55; transform: scale(1); }
+      100% { opacity: 1; transform: scale(1.05); }
     }
 
     #petalLayer {
@@ -46,8 +67,8 @@
     }
     @keyframes fallPetal {
       0% { transform: translate3d(0, -30px, 0) rotate(0deg); opacity: 0.95; }
-      50% { transform: translate3d(24px, 50vh, 0) rotate(180deg); opacity: 0.85; }
-      100% { transform: translate3d(-24px, 108vh, 0) rotate(360deg); opacity: 0.1; }
+      50% { transform: translate3d(26px, 50vh, 0) rotate(180deg); opacity: 0.85; }
+      100% { transform: translate3d(-24px, 108vh, 0) rotate(360deg); opacity: 0.08; }
     }
 
     #splash {
@@ -58,17 +79,22 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      background: radial-gradient(circle at center, #2e1065 0%, #06030b 80%);
+      background: radial-gradient(circle at center, #3b0764 0%, #06030b 82%);
       transition: opacity 0.6s ease, transform 0.6s ease;
     }
     #splash.hide { opacity: 0; transform: scale(1.06); pointer-events: none; }
     .splash-avatar {
-      width: 104px;
-      height: 104px;
+      width: 108px;
+      height: 108px;
       border-radius: 50%;
       object-fit: cover;
       border: 3px solid var(--rose);
-      box-shadow: 0 0 38px rgba(244, 114, 182, 0.55);
+      box-shadow: 0 0 42px rgba(244, 114, 182, 0.65);
+      animation: floatLogo 2.2s ease-in-out infinite;
+    }
+    @keyframes floatLogo {
+      0%, 100% { transform: translateY(0px) scale(1); }
+      50% { transform: translateY(-6px) scale(1.04); }
     }
 
     #loginGate {
@@ -91,6 +117,7 @@
       border-radius: 24px;
       background: var(--card-2);
       border: 1px solid var(--border);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
     }
 
     .container {
@@ -98,7 +125,7 @@
       z-index: 5;
       max-width: 980px;
       margin: 0 auto;
-      padding: 18px 16px 48px;
+      padding: 18px 16px 52px;
     }
 
     .header-card {
@@ -113,58 +140,71 @@
       border: 1px solid var(--border);
       backdrop-filter: blur(16px);
       margin-bottom: 14px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
     }
     .brand-row { display: flex; align-items: center; gap: 12px; }
     .brand-pic {
-      width: 56px;
-      height: 56px;
+      width: 58px;
+      height: 58px;
       border-radius: 50%;
       object-fit: cover;
       border: 2px solid var(--rose);
+      box-shadow: 0 0 22px rgba(244, 114, 182, 0.45);
+    }
+    .brand-title {
+      font-family: "Orbitron", sans-serif;
+      font-weight: 900;
+      font-size: 1rem;
+      letter-spacing: 1px;
     }
 
-    /* Tab Navigation Bar */
+    /* Animated Tab Bar */
     .tab-bar {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
       gap: 8px;
       padding: 8px;
       border-radius: 20px;
-      background: rgba(18, 10, 28, 0.88);
+      background: rgba(18, 10, 28, 0.9);
       border: 1px solid var(--border);
       margin-bottom: 18px;
     }
     .tab-btn {
       padding: 11px 8px;
       border-radius: 14px;
-      border: none;
+      border: 1px solid transparent;
       background: transparent;
       color: var(--muted);
-      font-weight: 800;
-      font-size: 0.82rem;
+      font-family: "Rajdhani", sans-serif;
+      font-weight: 700;
+      font-size: 0.92rem;
+      letter-spacing: 0.5px;
       cursor: pointer;
-      transition: all 0.2s ease;
+      transition: all 0.25s ease;
     }
+    .tab-btn:hover { color: #fff; border-color: rgba(244, 114, 182, 0.3); transform: translateY(-1px); }
     .tab-btn.active {
       background: linear-gradient(135deg, #db2777, #9333ea);
       color: #ffffff;
-      box-shadow: 0 8px 20px rgba(219, 39, 119, 0.35);
+      box-shadow: 0 8px 22px rgba(219, 39, 119, 0.42);
+      transform: translateY(-1px);
     }
 
-    .tab-page { display: none; animation: fadeIn 0.28s ease; }
+    .tab-page { display: none; animation: tabReveal 0.32s cubic-bezier(0.2, 0.8, 0.2, 1); }
     .tab-page.active { display: block; }
-    @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(8px); }
-      to { opacity: 1; transform: translateY(0); }
+    @keyframes tabReveal {
+      from { opacity: 0; transform: translateY(10px) scale(0.99); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
     }
 
     .banner-stage {
       position: relative;
-      height: 195px;
+      height: 200px;
       border-radius: 22px;
       overflow: hidden;
       border: 1px solid var(--border);
       margin-bottom: 16px;
+      box-shadow: 0 18px 42px rgba(147, 51, 234, 0.25);
     }
     .banner-track {
       position: absolute;
@@ -186,7 +226,12 @@
       display: flex;
       flex-direction: column;
       justify-content: flex-end;
-      background: linear-gradient(180deg, rgba(9,5,16,0.12) 0%, rgba(9,5,16,0.88) 100%);
+      background: linear-gradient(180deg, rgba(9,5,16,0.12) 0%, rgba(9,5,16,0.9) 100%);
+    }
+    .banner-title {
+      font-family: "Orbitron", sans-serif;
+      font-size: 1.45rem;
+      font-weight: 900;
     }
 
     .card {
@@ -196,37 +241,67 @@
       border: 1px solid var(--border);
       backdrop-filter: blur(16px);
       margin-bottom: 16px;
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.35);
     }
 
+    /* Premium Animated Buttons */
     .btn {
+      position: relative;
+      overflow: hidden;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 7px;
-      padding: 11px 15px;
+      padding: 11px 16px;
       border-radius: 14px;
-      border: 1px solid rgba(255,255,255,0.16);
-      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.18);
+      background: rgba(255,255,255,0.09);
       color: var(--text);
+      font-family: "Rajdhani", sans-serif;
       font-weight: 700;
-      font-size: 0.86rem;
+      font-size: 0.94rem;
+      letter-spacing: 0.4px;
       text-decoration: none;
       cursor: pointer;
-      transition: transform 0.2s ease;
+      transition: transform 0.22s ease, box-shadow 0.22s ease, filter 0.22s ease;
     }
-    .btn:hover { transform: translateY(-2px); }
-    .btn-rose { background: linear-gradient(135deg, #db2777, #9333ea); border: none; }
+    .btn::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: -120%;
+      width: 65%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.28), transparent);
+      transform: skewX(-22deg);
+      transition: left 0.55s ease;
+    }
+    .btn:hover::after { left: 150%; }
+    .btn:hover { transform: translateY(-2px) scale(1.01); box-shadow: 0 10px 24px rgba(244, 114, 182, 0.32); }
+    .btn:active { transform: translateY(0px) scale(0.98); }
+
+    .btn-rose {
+      background: linear-gradient(135deg, #ec4899, #9333ea);
+      border: none;
+      box-shadow: 0 6px 20px rgba(236, 72, 153, 0.35);
+      animation: btnGlow 3.2s ease-in-out infinite;
+    }
+    @keyframes btnGlow {
+      0%, 100% { box-shadow: 0 6px 20px rgba(236, 72, 153, 0.32); }
+      50% { box-shadow: 0 8px 28px rgba(168, 85, 247, 0.52); }
+    }
     .btn-wa { background: linear-gradient(135deg, #16a34a, #059669); border: none; }
     .btn-tg { background: linear-gradient(135deg, #0284c7, #2563eb); border: none; }
-    .btn-copy { background: rgba(56, 189, 248, 0.18); border-color: rgba(56, 189, 248, 0.45); color: #bae6fd; }
+    .btn-copy { background: rgba(56, 189, 248, 0.18); border-color: rgba(56, 189, 248, 0.5); color: #bae6fd; }
 
     input {
       width: 100%;
       padding: 12px 14px;
       border-radius: 13px;
-      border: 1px solid rgba(244,114,182,0.3);
-      background: rgba(11, 6, 20, 0.85);
+      border: 1px solid rgba(244,114,182,0.34);
+      background: rgba(11, 6, 20, 0.88);
       color: var(--text);
+      font-family: "JetBrains Mono", monospace;
       margin-top: 8px;
       outline: none;
     }
@@ -235,41 +310,86 @@
       margin-top: 14px;
       padding: 16px;
       border-radius: 16px;
-      background: rgba(6, 3, 12, 0.85);
-      border: 1px dashed rgba(244,114,182,0.5);
+      background: rgba(6, 3, 12, 0.88);
+      border: 1px dashed rgba(244,114,182,0.55);
       text-align: center;
-      min-height: 76px;
+      min-height: 78px;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       gap: 10px;
     }
-    .code-num { font-size: 1.65rem; font-weight: 900; letter-spacing: 5px; color: #f9a8d4; }
+    .code-num {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 1.65rem;
+      font-weight: 800;
+      letter-spacing: 5px;
+      color: #f9a8d4;
+    }
 
+    /* Distinct Fonts for Category, Command, and Description */
     .cat-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 12px;
+      grid-template-columns: repeat(auto-fit, minmax(225px, 1fr));
+      gap: 14px;
     }
     .cat-box {
-      padding: 14px;
+      padding: 15px;
       border-radius: 18px;
-      background: rgba(18, 10, 30, 0.75);
-      border: 1px solid rgba(244,114,182,0.2);
+      background: rgba(18, 10, 32, 0.82);
+      border: 1px solid rgba(244,114,182,0.24);
+      transition: transform 0.22s ease, border-color 0.22s ease;
     }
-    .cat-head { font-weight: 800; color: #f9a8d4; font-size: 0.92rem; margin-bottom: 8px; }
-    .cmd-line { font-size: 0.82rem; color: #f5d0fe; padding: 4px 0; border-bottom: 1px dashed rgba(255,255,255,0.06); }
+    .cat-box:hover { transform: translateY(-3px); border-color: rgba(244, 114, 182, 0.55); }
+    .cat-head {
+      font-family: "Orbitron", sans-serif;
+      font-weight: 700;
+      color: #f9a8d4;
+      font-size: 0.85rem;
+      letter-spacing: 0.8px;
+      margin-bottom: 10px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid rgba(244,114,182,0.2);
+    }
+    .cmd-line {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 5px 0;
+      border-bottom: 1px dashed rgba(255,255,255,0.07);
+    }
+    .cmd-tag {
+      font-family: "JetBrains Mono", monospace;
+      font-weight: 800;
+      font-size: 0.82rem;
+      color: #67e8f9;
+    }
+    .cmd-info {
+      font-family: "Rajdhani", sans-serif;
+      font-weight: 600;
+      font-size: 0.88rem;
+      color: #f5d0fe;
+      text-align: right;
+    }
 
     .cyber-hack-card {
       padding: 20px;
       border-radius: 22px;
-      background: linear-gradient(145deg, rgba(4, 15, 10, 0.94), rgba(6, 24, 16, 0.92));
-      border: 1px solid rgba(34, 197, 94, 0.45);
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      background: linear-gradient(145deg, rgba(4, 15, 10, 0.95), rgba(6, 24, 16, 0.92));
+      border: 1px solid rgba(34, 197, 94, 0.48);
+      font-family: "JetBrains Mono", monospace;
       margin-bottom: 16px;
+      box-shadow: 0 0 28px rgba(34, 197, 94, 0.16);
     }
-    .cyber-heading { font-size: 1.4rem; font-weight: 900; letter-spacing: 2px; color: var(--hack-green); }
+    .cyber-heading {
+      font-family: "Orbitron", sans-serif;
+      font-size: 1.35rem;
+      font-weight: 900;
+      letter-spacing: 2px;
+      color: var(--hack-green);
+    }
   </style>
 </head>
 <body>
@@ -277,7 +397,7 @@
 
   <div id="splash">
     <img class="splash-avatar" src="/menu.png" alt="DC MINI BOT 0.0" />
-    <div style="margin-top:14px;font-size:1.4rem;font-weight:900;color:#fbcfe8;">DC MINI BOT 0.0</div>
+    <div style="margin-top:14px;font-family:'Orbitron',sans-serif;font-size:1.35rem;font-weight:900;color:#fbcfe8;">DC MINI BOT 0.0</div>
     <div style="margin-top:4px;color:#d8b4fe;font-size:0.84rem;">Cyber Dilishan (D. C. Dilah)</div>
   </div>
 
@@ -286,7 +406,7 @@
       <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
         <img src="/menu.png" alt="Logo" style="width:42px;height:42px;border-radius:50%;object-fit:cover;border:2px solid #f472b6;" />
         <div>
-          <h2 style="font-size:1.2rem;">DC MINI BOT 0.0</h2>
+          <h2 style="font-family:'Orbitron',sans-serif;font-size:1.1rem;">DC MINI BOT 0.0</h2>
           <div style="font-size:0.76rem;color:#d8b4fe;">Cyber Dilishan (D. C. Dilah)</div>
         </div>
       </div>
@@ -304,7 +424,7 @@
       <div class="brand-row">
         <img class="brand-pic" src="/menu.png" alt="DC MINI BOT" />
         <div>
-          <div style="font-weight:900;font-size:1.05rem;">DC MINI BOT 0.0</div>
+          <div class="brand-title">DC MINI BOT 0.0</div>
           <div style="font-size:0.8rem;color:#d8b4fe;">Cyber Dilishan (D. C. Dilah)</div>
         </div>
       </div>
@@ -327,13 +447,13 @@
         <div class="banner-track"></div>
         <div class="banner-overlay">
           <div style="font-size:0.75rem;font-weight:800;color:#fbcfe8;">🌸 BLOSSOM EDITION • LIVE</div>
-          <div style="font-size:1.5rem;font-weight:900;">DC MINI BOT 0.0</div>
+          <div class="banner-title">DC MINI BOT 0.0</div>
           <div style="font-size:0.82rem;color:#f5d0fe;">Cyber Dilishan (D. C. Dilah) • +94 76 552 9447</div>
         </div>
       </div>
 
       <div class="card">
-        <div style="font-weight:800;font-size:1.05rem;margin-bottom:12px;">📜 Commands</div>
+        <div style="font-family:'Orbitron',sans-serif;font-weight:700;font-size:0.95rem;margin-bottom:14px;">📜 COMMAND DECK</div>
         <div class="cat-grid" id="homeCats"></div>
       </div>
     </section>
@@ -341,7 +461,7 @@
     <!-- TAB 2: PAIRING -->
     <section id="pairTab" class="tab-page">
       <div class="card">
-        <h2 style="font-size:1.12rem;margin-bottom:6px;">🔗 WhatsApp Pairing Code</h2>
+        <h2 style="font-family:'Orbitron',sans-serif;font-size:1.02rem;margin-bottom:6px;">🔗 WHATSAPP PAIRING CODE</h2>
         <p style="font-size:0.84rem;color:#d8b4fe;">Enter number with country code (e.g. 94765529447).</p>
         <div style="display:flex;gap:10px;align-items:center;">
           <input id="phoneField" type="tel" placeholder="94765529447" />
@@ -356,7 +476,7 @@
     <!-- TAB 3: CONTACT SUPPORT -->
     <section id="supportTab" class="tab-page">
       <div class="card">
-        <h2 style="font-size:1.12rem;margin-bottom:12px;">🛠 Contact Support</h2>
+        <h2 style="font-family:'Orbitron',sans-serif;font-size:1.02rem;margin-bottom:12px;">🛠 CONTACT SUPPORT</h2>
         <div style="display:flex;flex-wrap:wrap;gap:10px;">
           <a class="btn btn-wa" href="https://wa.me/94765529447" target="_blank" rel="noopener">📞 WhatsApp (+94 76 552 9447)</a>
           <a class="btn btn-rose" href="https://chat.whatsapp.com/Jk1R7GckPptJ0gbcjx6NPf?s=cl&p=a&iam=2" target="_blank" rel="noopener">👥 WhatsApp Group</a>
@@ -383,9 +503,9 @@
         <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:12px;">
           <img src="/owner.png" alt="Cyber Dilishan (D. C. Dilah)" onerror="this.src='/menu.png'" style="width:78px;height:78px;border-radius:18px;object-fit:cover;border:2px solid #f472b6;" />
           <div>
-            <div style="font-size:0.74rem;font-weight:800;color:#f9a8d4;">OWNER &amp; DEVELOPER</div>
+            <div style="font-family:'Orbitron',sans-serif;font-size:0.72rem;font-weight:700;color:#f9a8d4;">OWNER &amp; DEVELOPER</div>
             <h2 style="font-size:1.25rem;">Cyber Dilishan (D. C. Dilah)</h2>
-            <div style="font-size:0.86rem;color:#fbcfe8;">+94 76 552 9447</div>
+            <div style="font-family:'JetBrains Mono',monospace;font-size:0.84rem;color:#fbcfe8;">+94 76 552 9447</div>
           </div>
         </div>
         <p style="font-size:0.88rem;color:#d8b4fe;line-height:1.5;margin-bottom:14px;">
@@ -448,7 +568,7 @@
       const layer = document.getElementById("petalLayer");
       const glyphs = ["🌸", "🌷", "🍃", "🌺"];
       setInterval(() => {
-        if (!layer || layer.children.length > 24) return;
+        if (!layer || layer.children.length > 26) return;
         const p = document.createElement("div");
         p.className = "petal";
         p.textContent = glyphs[Math.floor(Math.random() * glyphs.length)];
@@ -458,7 +578,7 @@
         p.style.animationDuration = `${dur}s`;
         layer.appendChild(p);
         setTimeout(() => p.remove(), dur * 1000);
-      }, 700);
+      }, 650);
     }
 
     function switchTab(tabId, btn) {
@@ -478,7 +598,12 @@
       document.getElementById("homeCats").innerHTML = CATEGORIES.map((c) => `
         <div class="cat-box">
           <div class="cat-head">${c.category}</div>
-          ${c.items.map((i) => `<div class="cmd-line">.${i.cmd} - ${i.desc}</div>`).join("")}
+          ${c.items.map((i) => `
+            <div class="cmd-line">
+              <span class="cmd-tag">.${i.cmd}</span>
+              <span class="cmd-info">${i.desc}</span>
+            </div>
+          `).join("")}
         </div>
       `).join("");
     });

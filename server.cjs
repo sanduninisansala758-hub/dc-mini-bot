@@ -20,6 +20,7 @@ const SESSIONS_ROOT = path.join(__dirname, "sessions");
 const STATE_FILE = path.join(__dirname, "bot-state.json");
 const PUBLIC_DIR = path.join(__dirname, "public");
 const MENU_IMAGE = path.join(PUBLIC_DIR, "menu.png");
+const OWNER_IMAGE = path.join(PUBLIC_DIR, "owner.png");
 const GROUP_LINK = "https://chat.whatsapp.com/Jk1R7GckPptJ0gbcjx6NPf?s=cl&p=a&iam=2";
 const TG_LINK = "https://t.me/Dc_sell_store";
 const OWNER_NAME = "Cyber Dilishan (D. C. Dilah)";
@@ -92,6 +93,7 @@ function saveState(st) {
 let dbState = loadState();
 const activeSessions = new Map();
 const botSentIds = new Set();
+const recentViewOnceByChat = new Map();
 
 const cleanPhone = (num) => String(num || "").replace(/\D/g, "");
 
@@ -167,8 +169,7 @@ async function imageMessageToPdfBuffer(msg) {
   }
   const page = pdfDoc.addPage([embedded.width, embedded.height]);
   page.drawImage(embedded, { x: 0, y: 0, width: embedded.width, height: embedded.height });
-  const pdfBytes = await pdfDoc.save();
-  return Buffer.from(pdfBytes);
+  return Buffer.from(await pdfDoc.save());
 }
 
 async function fetchCricketScoreText(query) {
@@ -218,41 +219,96 @@ async function callDownloadApi(mode, query) {
   return null;
 }
 
-async function extractQuotedViewOnce(msg) {
-  const ctx = msg?.message?.extendedTextMessage?.contextInfo;
-  const quoted = ctx?.quotedMessage;
-  if (!quoted) return null;
-
-  const unwrapped =
-    quoted.viewOnceMessage?.message ||
-    quoted.viewOnceMessageV2?.message ||
-    quoted.viewOnceMessageV2Extension?.message ||
-    quoted;
-
-  if (unwrapped?.imageMessage) {
-    const stream = await downloadContentFromMessage(unwrapped.imageMessage, "image");
-    const chunks = [];
-    for await (const c of stream) chunks.push(c);
-    return { type: "image", buffer: Buffer.concat(chunks), caption: unwrapped.imageMessage.caption || "Unlocked (.vv)" };
+function unwrapAnyMessage(rawMsg) {
+  let m = rawMsg;
+  for (let i = 0; i < 5 && m; i++) {
+    if (m.ephemeralMessage?.message) m = m.ephemeralMessage.message;
+    else if (m.viewOnceMessage?.message) m = m.viewOnceMessage.message;
+    else if (m.viewOnceMessageV2?.message) m = m.viewOnceMessageV2.message;
+    else if (m.viewOnceMessageV2Extension?.message) m = m.viewOnceMessageV2Extension.message;
+    else if (m.documentWithCaptionMessage?.message) m = m.documentWithCaptionMessage.message;
+    else break;
   }
-  if (unwrapped?.videoMessage) {
-    const stream = await downloadContentFromMessage(unwrapped.videoMessage, "video");
-    const chunks = [];
-    for await (const c of stream) chunks.push(c);
-    return { type: "video", buffer: Buffer.concat(chunks), caption: unwrapped.videoMessage.caption || "Unlocked (.vv)" };
+  return m || null;
+}
+
+function detectViewOncePayload(rawMsg) {
+  const m = unwrapAnyMessage(rawMsg);
+  if (!m) return null;
+  if (m.imageMessage) {
+    return { kind: "image", mediaObj: m.imageMessage, caption: m.imageMessage.caption || "" };
   }
-  if (unwrapped?.audioMessage) {
-    const stream = await downloadContentFromMessage(unwrapped.audioMessage, "audio");
-    const chunks = [];
-    for await (const c of stream) chunks.push(c);
+  if (m.videoMessage) {
+    return { kind: "video", mediaObj: m.videoMessage, caption: m.videoMessage.caption || "" };
+  }
+  if (m.audioMessage) {
     return {
-      type: "audio",
-      buffer: Buffer.concat(chunks),
-      mimetype: unwrapped.audioMessage.mimetype || "audio/mp4",
-      ptt: Boolean(unwrapped.audioMessage.ptt)
+      kind: "audio",
+      mediaObj: m.audioMessage,
+      mimetype: m.audioMessage.mimetype || "audio/mp4",
+      ptt: Boolean(m.audioMessage.ptt)
     };
   }
   return null;
+}
+
+function cacheViewOnceIfPresent(chatJid, rawMsg) {
+  if (!chatJid || !rawMsg) return;
+  const unwrapped = unwrapAnyMessage(rawMsg);
+  const isVo =
+    Boolean(rawMsg?.viewOnceMessage) ||
+    Boolean(rawMsg?.viewOnceMessageV2) ||
+    Boolean(rawMsg?.viewOnceMessageV2Extension) ||
+    Boolean(unwrapped?.imageMessage?.viewOnce) ||
+    Boolean(unwrapped?.videoMessage?.viewOnce) ||
+    Boolean(unwrapped?.audioMessage?.viewOnce);
+
+  if (isVo && detectViewOncePayload(rawMsg)) {
+    recentViewOnceByChat.set(chatJid, { rawMsg, savedAt: Date.now() });
+  }
+}
+
+async function extractViewOnceMedia(msg, chatJid) {
+  const ctx = msg?.message?.extendedTextMessage?.contextInfo;
+  let payload = detectViewOncePayload(ctx?.quotedMessage);
+
+  if (!payload && chatJid) {
+    const cached = recentViewOnceByChat.get(chatJid);
+    if (cached && Date.now() - cached.savedAt < 15 * 60 * 1000) {
+      payload = detectViewOncePayload(cached.rawMsg);
+    }
+  }
+
+  if (!payload) {
+    return { ok: false, reason: "Reply to a View-Once photo, video, or audio with .vv" };
+  }
+
+  const mediaObj = payload.mediaObj;
+  const hasMediaSource = Boolean(mediaObj?.mediaKey || mediaObj?.directPath || mediaObj?.url);
+  if (!hasMediaSource) {
+    return {
+      ok: false,
+      reason: "View-Once media key/URL was not present in this quoted message."
+    };
+  }
+
+  const stream = await downloadContentFromMessage(mediaObj, payload.kind);
+  const chunks = [];
+  for await (const c of stream) chunks.push(c);
+  const buffer = Buffer.concat(chunks);
+
+  if (!buffer.length) {
+    return { ok: false, reason: "Downloaded View-Once buffer was empty." };
+  }
+
+  return {
+    ok: true,
+    type: payload.kind,
+    buffer,
+    caption: payload.caption,
+    mimetype: payload.mimetype,
+    ptt: payload.ptt
+  };
 }
 
 async function fetchFilmInfo(query) {
@@ -276,14 +332,14 @@ async function fetchFilmInfo(query) {
   return { title: q, year: "N/A", genre: "Film", rating: "N/A", plot: `Film query: ${q}`, poster: null };
 }
 
-// Compact single-line per command card (no "Read more", no wrapping)
 function buildCompactMenuCard() {
-  let out = `🌸 *DC MINI BOT 0.0* | ${OWNER_NAME}\n`;
+  let out = `🌸 *DC MINI BOT 0.0* | _${OWNER_NAME}_\n`;
   for (const cat of COMMAND_CATEGORIES) {
-    out += `▸ *${cat.category}*\n`;
+    out += `\n╭─ *${cat.category.toUpperCase()}*\n`;
     for (const item of cat.items) {
-      out += `• .${item.cmd} - ${item.desc}\n`;
+      out += `│ \` .${item.cmd} \` — _${item.desc}_\n`;
     }
+    out += `╰───────────`;
   }
   return out.trim();
 }
@@ -341,7 +397,7 @@ async function startBotSession(phoneNumber, requestPairing = false) {
       if (sock.user?.id) {
         try {
           await sendTracked(sock, sock.user.id, {
-            text: `⚡ *DC MINI BOT 0.0* Active\n👑 ${OWNER_NAME}\n📞 +94 76 552 9447\nType *.menu*`
+            text: `⚡ *DC MINI BOT 0.0* Active\n👑 _${OWNER_NAME}_\n📞 +94 76 552 9447\nType *.menu*`
           });
         } catch (_) {}
       }
@@ -362,11 +418,15 @@ async function startBotSession(phoneNumber, requestPairing = false) {
     if (!msg?.message) return;
     if (msg.key?.id && botSentIds.has(msg.key.id)) return;
 
+    const from = msg.key.remoteJid;
+    if (from && msg.message) {
+      cacheViewOnceIfPresent(from, msg.message);
+    }
+
     const isFromLinkedAccount = Boolean(msg.key?.fromMe);
     const senderDigits = cleanPhone(msg.key?.participant || msg.key?.remoteJid || "");
     const isOwnerOrLinked = isFromLinkedAccount || (OWNER_PHONE && senderDigits === OWNER_PHONE);
 
-    const from = msg.key.remoteJid;
     const text = getTextFromMessage(msg);
     if (!from || !text) return;
 
@@ -402,14 +462,39 @@ async function startBotSession(phoneNumber, requestPairing = false) {
       });
     } else if (cmd === "alive") {
       await sendTracked(sock, from, {
-        text: `⚡ *DC MINI BOT 0.0* Live | ${OWNER_NAME}`
+        text: `⚡ *DC MINI BOT 0.0* Live | _${OWNER_NAME}_`
       });
     } else if (cmd === "ping") {
       const start = Date.now();
       await sendTracked(sock, from, { text: `🏓 *${Date.now() - start}ms*` });
     } else if (cmd === "owner") {
+      const vcard =
+        "BEGIN:VCARD\n" +
+        "VERSION:3.0\n" +
+        `FN:${OWNER_NAME}\n` +
+        "ORG:Dark Cyber;\n" +
+        "TEL;type=CELL;type=VOICE;waid=94765529447:+94 76 552 9447\n" +
+        "END:VCARD";
+
+      const caption =
+        `👑 *OWNER & DEVELOPER*\n` +
+        `• *Name:* ${OWNER_NAME}\n` +
+        `• *Role:* Software & Web Dev • Ethical Hacking Engineer • Dark Cyber Leader\n` +
+        `• *WhatsApp:* +94 76 552 9447\n` +
+        `• *Telegram:* ${TG_LINK}\n` +
+        `• *Group:* ${GROUP_LINK}`;
+
+      if (fs.existsSync(OWNER_IMAGE)) {
+        await sendTracked(sock, from, { image: fs.readFileSync(OWNER_IMAGE), caption });
+      } else {
+        await sendTracked(sock, from, { text: caption });
+      }
+
       await sendTracked(sock, from, {
-        text: `👑 *Owner:* ${OWNER_NAME}\n📞 *WA:* +94 76 552 9447\n📣 *TG:* ${TG_LINK}`
+        contacts: {
+          displayName: OWNER_NAME,
+          contacts: [{ vcard }]
+        }
       });
     } else if (cmd === "group") {
       await sendTracked(sock, from, { text: `👥 *Group:* ${GROUP_LINK}` });
@@ -448,17 +533,27 @@ async function startBotSession(phoneNumber, requestPairing = false) {
       }
     } else if (cmd === "vv") {
       try {
-        const media = await extractQuotedViewOnce(msg);
-        if (!media) {
-          await sendTracked(sock, from, { text: "Reply to a View-Once media with .vv" });
+        const res = await extractViewOnceMedia(msg, from);
+        if (!res.ok) {
+          await sendTracked(sock, from, { text: `❌ ${res.reason}` });
           return;
         }
-        if (media.type === "image") {
-          await sendTracked(sock, from, { image: media.buffer, caption: "🔓 .vv" });
-        } else if (media.type === "video") {
-          await sendTracked(sock, from, { video: media.buffer, caption: "🔓 .vv" });
-        } else if (media.type === "audio") {
-          await sendTracked(sock, from, { audio: media.buffer, mimetype: media.mimetype, ptt: media.ptt });
+        if (res.type === "image") {
+          await sendTracked(sock, from, {
+            image: res.buffer,
+            caption: res.caption ? `🔓 .vv — ${res.caption}` : "🔓 .vv"
+          });
+        } else if (res.type === "video") {
+          await sendTracked(sock, from, {
+            video: res.buffer,
+            caption: res.caption ? `🔓 .vv — ${res.caption}` : "🔓 .vv"
+          });
+        } else if (res.type === "audio") {
+          await sendTracked(sock, from, {
+            audio: res.buffer,
+            mimetype: res.mimetype,
+            ptt: res.ptt
+          });
         }
       } catch (e) {
         await sendTracked(sock, from, { text: `❌ ${e.message}` });

@@ -1,4 +1,4 @@
-const CACHE_NAME = "dc-mini-bot-tabs-v5";
+const CACHE_NAME = "dc-mini-bot-premium-v6";
 const ASSETS = ["/", "/index.html", "/manifest.json", "/banner.png", "/menu.png"];
 
 self.addEventListener("install", (e) => {
