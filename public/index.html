@@ -210,6 +210,7 @@
     }
     .btn-grad { background: linear-gradient(90deg, #fb7185, #a855f7); color: #fff; }
     .btn-copy { background: rgba(103, 232, 249, 0.16); color: var(--cyan); border: 1px solid rgba(103, 232, 249, 0.38); }
+    .btn-start { background: rgba(74, 222, 128, 0.2); color: var(--emerald); border: 1px solid rgba(74, 222, 128, 0.45); }
     .btn-rm { background: rgba(248, 113, 113, 0.18); color: #fecaca; border: 1px solid rgba(248, 113, 113, 0.45); }
     .code-out { font-family: "JetBrains Mono", monospace; font-size: 1.5rem; letter-spacing: 0.14em; color: var(--emerald); margin: 12px 0; }
 
@@ -229,6 +230,7 @@
     .paired-meta { font-family: "JetBrains Mono", monospace; font-size: 0.74rem; color: var(--muted); margin-top: 4px; }
     .active-badge { color: var(--emerald); font-weight: 700; }
     .disc-badge { color: var(--danger); font-weight: 700; }
+    .action-group { display: flex; gap: 6px; flex-wrap: wrap; }
     .login-msg { font-family: "JetBrains Mono", monospace; font-size: 0.78rem; margin-top: 8px; }
 
     .profiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(265px, 1fr)); gap: 14px; }
@@ -273,7 +275,7 @@
         <div class="banner-shade"></div>
       </div>
       <div class="hero-content">
-        <div class="pill">✿ DC MINI BOT 0.0 • IMPERIAL BLOSSOM</div>
+        <div class="pill">✿ DC MINI BOT 0.0 • OFFICIAL MINI BOT</div>
         <h1 class="hero-title">DC MINI BOT 0.0</h1>
         <p class="hero-sub">Developer: Cyber Dilishan (D. C. Dilah) • Contact: +94 76 552 9447</p>
         <div class="links-row">
@@ -292,7 +294,7 @@
     </nav>
 
     <main id="panel-menu" class="panel active">
-      <input id="cmdSearch" class="search-input" type="text" placeholder="Filter commands (.pair, .vv, .fulldp, .film, .ytmp4)..." oninput="renderSections()" />
+      <input id="cmdSearch" class="search-input" type="text" placeholder="Filter commands (.menu, .ping, .vv, .fulldp, .sticker, .film)..." oninput="renderSections()" />
       <div id="sectionsGrid" class="grid"></div>
     </main>
 
@@ -309,7 +311,7 @@
 
       <div class="box-card">
         <h2 style="font-family:Cinzel,serif;font-size:1rem;color:var(--cyan);margin-bottom:6px;">NUMBER CONNECTION STATUS</h2>
-        <p style="color:var(--muted);">Check whether each paired number is ACTIVE or DISCONNECTED.</p>
+        <p style="color:var(--muted);">Check whether each number is ACTIVE or DISCONNECTED.</p>
         <div id="userStatusList" class="paired-list"></div>
       </div>
     </main>
@@ -357,7 +359,7 @@
     <main id="panel-admin" class="panel">
       <div id="adminLoginCard" class="box-card">
         <h2 style="font-family:Cinzel,serif;font-size:1rem;color:var(--gold);margin-bottom:8px;">ADMIN PANEL LOGIN</h2>
-        <p style="color:var(--muted);margin-bottom:12px;">Enter your authorized Admin Email to control active/disconnected numbers.</p>
+        <p style="color:var(--muted);margin-bottom:12px;">Enter your authorized Admin Email to start or remove bot sessions.</p>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <input id="adminLoginEmail" class="search-input" type="email" placeholder="admin@example.com" style="margin-bottom:0;flex:1;min-width:200px;" />
           <button id="adminLoginBtn" class="btn btn-grad" type="button" onclick="loginAdmin()">Login</button>
@@ -368,7 +370,7 @@
       <div id="adminDashboardCard" class="box-card" style="display:none;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
           <div>
-            <h2 style="font-family:Cinzel,serif;font-size:1rem;color:var(--cyan);">ADMIN NUMBER CONTROL</h2>
+            <h2 style="font-family:Cinzel,serif;font-size:1rem;color:var(--cyan);">ADMIN SESSION CONTROL</h2>
             <div id="loggedInAdminLabel" style="font-family:'JetBrains Mono',monospace;font-size:0.74rem;color:var(--emerald);margin-top:4px;"></div>
           </div>
           <button class="btn btn-copy" type="button" onclick="logoutAdmin()">Logout</button>
@@ -389,11 +391,9 @@
     let verifiedAdminEmail = "";
 
     const SECTIONS = [
-      { title: "Basic Commands", cmds: [".info", ".help", ".ping", ".pair"] },
-      { title: "Tool Commands", cmds: [".vv", ".pp", ".fulldp", ".sticker", ".ai", ".link"] },
-      { title: "Group Commands", cmds: [".promote", ".demote", ".tagall", ".kick", ".mute", ".unmute"] },
-      { title: "Download Commands", cmds: [".film", ".ytmp3", ".ytmp4", ".song", ".insta", ".tiktok"] },
-      { title: "Channel Commands", cmds: [".follow", ".react", ".vote"] }
+      { title: "Basic Commands", cmds: [".menu", ".ping", ".info", ".owner", ".pair"] },
+      { title: "Tool Commands", cmds: [".vv", ".pp", ".fulldp", ".sticker", ".ai", ".link", ".film"] },
+      { title: "Group Commands", cmds: [".promote", ".demote", ".tagall", ".kick", ".mute", ".unmute"] }
     ];
 
     function setTab(name) {
@@ -438,7 +438,7 @@
       const wrap = document.getElementById("adminSessionList");
       if (!wrap || !verifiedAdminEmail) return;
       if (!sessionsData.length) {
-        wrap.innerHTML = `<div style="color:var(--muted);font-size:0.92rem;">No paired numbers in system.</div>`;
+        wrap.innerHTML = `<div style="color:var(--muted);font-size:0.92rem;">No saved sessions found.</div>`;
         return;
       }
       wrap.innerHTML = sessionsData.map((s) => {
@@ -447,6 +447,9 @@
           ? `<span class="active-badge">ACTIVE</span>`
           : `<span class="disc-badge">DISCONNECTED</span>`;
         const detail = s.reason ? `<div class="paired-meta">${s.reason}</div>` : "";
+        const startBtn = !isActive
+          ? `<button class="btn btn-start" type="button" onclick="adminStartSession('${s.phone}')">START</button>`
+          : "";
         return `
           <div class="paired-item">
             <div>
@@ -454,7 +457,8 @@
               <div class="paired-meta">Status: ${badge}</div>
               ${detail}
             </div>
-            <div>
+            <div class="action-group">
+              ${startBtn}
               <button class="btn btn-rm" type="button" onclick="adminRemoveSession('${s.phone}')">REMOVE</button>
             </div>
           </div>
@@ -526,6 +530,26 @@
       const inp = document.getElementById("adminLoginEmail");
       if (inp) inp.value = "";
       syncAdminView();
+    }
+
+    async function adminStartSession(phone) {
+      if (!verifiedAdminEmail) return;
+      try {
+        const res = await fetch(`${API_BASE}/api/admin/session/start`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-admin-email": verifiedAdminEmail
+          },
+          body: JSON.stringify({ phone })
+        });
+        const data = await res.json();
+        if (data?.ok && Array.isArray(data.sessions)) {
+          sessionsData = data.sessions;
+          renderUserStatusList();
+          renderAdminSessionList();
+        }
+      } catch (_) {}
     }
 
     async function adminRemoveSession(phone) {

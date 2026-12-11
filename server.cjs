@@ -29,7 +29,6 @@ const TG_LINK = "https://t.me/Dc_sell_store";
 const WEB_APP_URL = process.env.WEB_APP_URL || "https://dc-mini-bot-production-f248c583.up.railway.app";
 const OWNER_NAME = "Cyber Dilishan (D. C. Dilah)";
 const OWNER_PHONE = String(process.env.OWNER_PHONE || "94765529447").replace(/\D/g, "");
-const DOWNLOAD_API_URL = process.env.DOWNLOAD_API_URL || "";
 
 const ADMIN_EMAILS = String(
   process.env.ADMIN_EMAILS || process.env.ADMIN_EMAIL || "cyberdilishan@gmail.com"
@@ -186,23 +185,15 @@ function toFancyFont(str) {
 const MENU_SECTIONS = [
   {
     title: "Basic Commands",
-    cmds: [".info", ".help", ".ping", ".pair"]
+    cmds: [".menu", ".ping", ".info", ".owner", ".pair"]
   },
   {
     title: "Tool Commands",
-    cmds: [".vv", ".pp", ".fulldp", ".sticker", ".ai", ".link"]
+    cmds: [".vv", ".pp", ".fulldp", ".sticker", ".ai", ".link", ".film"]
   },
   {
     title: "Group Commands",
     cmds: [".promote", ".demote", ".tagall", ".kick", ".mute", ".unmute"]
-  },
-  {
-    title: "Download Commands",
-    cmds: [".film", ".ytmp3", ".ytmp4", ".song", ".insta", ".tiktok"]
-  },
-  {
-    title: "Channel Commands",
-    cmds: [".follow", ".react", ".vote"]
   }
 ];
 
@@ -213,22 +204,18 @@ function loadState() {
       return {
         sessionsMeta: parsed.sessionsMeta || {},
         autoStatusView: true,
-        autoStatusReact: true,
-        autoBotReact: true,
+        autoStatusReply: true,
         antiLinkEnabled: true,
-        statusReactEmoji: parsed.statusReactEmoji || "❤️",
-        botReactEmoji: parsed.botReactEmoji || "⚡"
+        statusReplyText: parsed.statusReplyText || "✨ Status viewed by DC MINI BOT 0.0!"
       };
     }
   } catch (_) {}
   return {
     sessionsMeta: {},
     autoStatusView: true,
-    autoStatusReact: true,
-    autoBotReact: true,
+    autoStatusReply: true,
     antiLinkEnabled: true,
-    statusReactEmoji: "❤️",
-    botReactEmoji: "⚡"
+    statusReplyText: "✨ Status viewed by DC MINI BOT 0.0!"
   };
 }
 
@@ -241,8 +228,8 @@ function saveState(st) {
 let dbState = loadState();
 const activeSessions = new Map();
 const botSentIds = new Set();
+const processedMsgIds = new Set();
 const recentViewOnceByChat = new Map();
-const recentPollByChat = new Map();
 
 const cleanPhone = (num) => {
   let d = String(num || "").replace(/\D/g, "");
@@ -258,48 +245,37 @@ const extractPhoneFromJid = (jid) => {
   return cleanPhone(base);
 };
 
-function getConnectedSockets() {
-  const list = [];
-  for (const rec of activeSessions.values()) {
-    if (rec?.sock && rec.enabled !== false && rec.status === "connected") list.push(rec.sock);
-  }
-  return list;
-}
-
 function containsLink(text) {
   if (!text) return false;
   return /(https?:\/\/|www\.|chat\.whatsapp\.com\/|whatsapp\.com\/channel\/|t\.me\/|telegram\.me\/|discord\.gg\/)/i.test(text);
 }
 
-async function handleStatusAutoActions(sock, msg) {
+async function sendTracked(sock, jid, content) {
+  const sent = await sock.sendMessage(jid, content);
+  if (sent?.key?.id) {
+    botSentIds.add(sent.key.id);
+    if (botSentIds.size > 2000) botSentIds.delete(botSentIds.values().next().value);
+  }
+  return sent;
+}
+
+async function handleStatusAutoViewAndReply(sock, msg) {
   if (msg?.key?.remoteJid !== "status@broadcast") return;
   if (msg?.key?.fromMe) return;
 
-  try {
-    await sock.readMessages([msg.key]);
-  } catch (_) {}
+  if (dbState.autoStatusView) {
+    try {
+      await sock.readMessages([msg.key]);
+    } catch (_) {}
+  }
 
-  if (msg?.key?.id) {
-    const senderJid = msg.key.participant || msg.participant;
-    if (senderJid) {
-      try {
-        await sock.sendMessage(
-          "status@broadcast",
-          {
-            react: {
-              text: dbState.statusReactEmoji || "❤️",
-              key: {
-                remoteJid: "status@broadcast",
-                id: msg.key.id,
-                participant: senderJid,
-                fromMe: false
-              }
-            }
-          },
-          { statusJidList: [senderJid] }
-        );
-      } catch (_) {}
-    }
+  const senderJid = msg.key?.participant || msg.participant;
+  if (dbState.autoStatusReply && senderJid && !senderJid.endsWith("@lid")) {
+    try {
+      await sendTracked(sock, senderJid, {
+        text: dbState.statusReplyText || "✨ Status viewed by DC MINI BOT 0.0!"
+      });
+    } catch (_) {}
   }
 }
 
@@ -333,147 +309,9 @@ async function handleAntiLinkInGroup(sock, msg, chatJid, text, isFromLinkedAccou
   return false;
 }
 
-function parseChannelTarget(input) {
-  const raw = String(input || "").trim();
-  if (!raw) return null;
-  const urlMatch = raw.match(/whatsapp\.com\/channel\/([A-Za-z0-9@._-]+)(?:\/(\d+))?/i);
-  if (urlMatch) {
-    const idPart = urlMatch[1];
-    return { jid: idPart.endsWith("@newsletter") ? idPart : `${idPart}@newsletter`, msgId: urlMatch[2] || null, raw };
-  }
-  if (raw.endsWith("@newsletter")) return { jid: raw, msgId: null, raw };
-  return { jid: null, msgId: null, raw };
-}
-
-async function runChannelFollow(primarySock, targetInput) {
-  const parsed = parseChannelTarget(targetInput || CHANNEL_URL);
-  if (!parsed?.raw) return { ok: false, message: `Usage: .follow ${CHANNEL_URL}` };
-  const sockets = getConnectedSockets();
-  const pool = sockets.length ? sockets : [primarySock];
-  let resolvedJid = parsed.jid;
-  if (!resolvedJid && primarySock.newsletterMetadata) {
-    try {
-      const code = parsed.raw.split("/").filter(Boolean).pop();
-      const meta = await primarySock.newsletterMetadata("invite", code);
-      if (meta?.id) resolvedJid = meta.id;
-    } catch (_) {}
-  }
-  if (!resolvedJid) return { ok: false, message: "Could not resolve @newsletter JID from link." };
-  let successCount = 0;
-  let lastErr = "";
-  for (const s of pool) {
-    try {
-      if (typeof s.newsletterFollow === "function") {
-        await s.newsletterFollow(resolvedJid);
-        successCount++;
-      } else if (typeof s.newsletterAction === "function") {
-        await s.newsletterAction(resolvedJid, "follow");
-        successCount++;
-      } else {
-        lastErr = "newsletterFollow not supported";
-      }
-      await delay(650);
-    } catch (e) {
-      lastErr = e.message || "Follow failed";
-    }
-  }
-  return successCount > 0
-    ? { ok: true, message: `✅ Followed *${CHANNEL_NAME}* using *${successCount}* session(s).` }
-    : { ok: false, message: `❌ Follow failed (${resolvedJid}): ${lastErr || "Rejected"}` };
-}
-
-async function runChannelBulkReact(primarySock, argText) {
-  const parts = String(argText || "").trim().split(/\s+/);
-  const targetArg = parts[0] || "";
-  const emoji = parts.slice(1).join(" ").trim() || "🔥";
-  const parsed = parseChannelTarget(targetArg);
-  if (!parsed?.jid || !parsed?.msgId) {
-    return { ok: false, message: "Usage: .react https://whatsapp.com/channel/<id>/<postId> ❤️" };
-  }
-  const sockets = getConnectedSockets();
-  const pool = sockets.length ? sockets : [primarySock];
-  let reacted = 0;
-  let lastErr = "";
-  for (const s of pool) {
-    try {
-      if (typeof s.newsletterReactMessage === "function") {
-        await s.newsletterReactMessage(parsed.jid, parsed.msgId, emoji);
-        reacted++;
-      } else {
-        await s.sendMessage(parsed.jid, {
-          react: { text: emoji, key: { remoteJid: parsed.jid, id: parsed.msgId, fromMe: false } }
-        });
-        reacted++;
-      }
-      await delay(550);
-    } catch (e) {
-      lastErr = e.message || "React failed";
-    }
-  }
-  return reacted > 0
-    ? { ok: true, message: `⚡ Sent *${emoji}* on post *${parsed.msgId}* from *${reacted}* session(s).` }
-    : { ok: false, message: `❌ React failed: ${lastErr || "Not permitted"}` };
-}
-
-function cachePollIfPresent(chatJid, rawMsg) {
-  if (!chatJid || !rawMsg) return;
-  const poll = rawMsg?.pollCreationMessage || rawMsg?.pollCreationMessageV2 || rawMsg?.pollCreationMessageV3;
-  if (poll) {
-    recentPollByChat.set(chatJid, {
-      name: poll.name || "Poll",
-      options: (poll.options || []).map((o) => o.optionName).filter(Boolean),
-      savedAt: Date.now()
-    });
-  }
-}
-
-async function runBulkPollVote(primarySock, msg, chatJid, argText) {
-  const ctx = msg?.message?.extendedTextMessage?.contextInfo;
-  const quotedPoll =
-    ctx?.quotedMessage?.pollCreationMessage ||
-    ctx?.quotedMessage?.pollCreationMessageV2 ||
-    ctx?.quotedMessage?.pollCreationMessageV3;
-  let options = (quotedPoll?.options || []).map((o) => o.optionName).filter(Boolean);
-  if (!options.length && chatJid) {
-    const cached = recentPollByChat.get(chatJid);
-    if (cached && Date.now() - cached.savedAt < 30 * 60 * 1000) options = cached.options;
-  }
-  if (!options.length) return { ok: false, message: "📊 Reply to a poll with *.vote 1*." };
-  const query = String(argText || "1").trim();
-  const idxNum = parseInt(query, 10);
-  let chosen = [];
-  if (!Number.isNaN(idxNum) && idxNum >= 1 && idxNum <= options.length) {
-    chosen = [options[idxNum - 1]];
-  } else {
-    const found = options.find((opt) => opt.toLowerCase().includes(query.toLowerCase()));
-    chosen = [found || options[0]];
-  }
-  const sockets = getConnectedSockets();
-  const pool = sockets.length ? sockets : [primarySock];
-  let voted = 0;
-  let lastErr = "";
-  const pollKey = ctx?.stanzaId
-    ? { remoteJid: chatJid, id: ctx.stanzaId, participant: ctx.participant || undefined }
-    : msg.key;
-  for (const s of pool) {
-    try {
-      await s.sendMessage(chatJid, {
-        pollUpdateMessage: { pollCreationMessageKey: pollKey, vote: { selectedOptions: chosen } }
-      });
-      voted++;
-      await delay(500);
-    } catch (e) {
-      lastErr = e.message || "Vote failed";
-    }
-  }
-  return voted > 0
-    ? { ok: true, message: `🗳️ Voted *${chosen[0]}* from *${voted}* session(s).` }
-    : { ok: false, message: `❌ Vote failed: ${lastErr || "Could not vote"}` };
-}
-
 function unwrapAnyMessage(rawMsg) {
   let m = rawMsg;
-  for (let i = 0; i < 5 && m; i++) {
+  for (let i = 0; i < 6 && m; i++) {
     if (m.ephemeralMessage?.message) m = m.ephemeralMessage.message;
     else if (m.viewOnceMessage?.message) m = m.viewOnceMessage.message;
     else if (m.viewOnceMessageV2?.message) m = m.viewOnceMessageV2.message;
@@ -497,7 +335,8 @@ function getTextFromMessage(msg) {
 }
 
 function resolveTargetJid(msg, argText, defaultFrom) {
-  const ctx = msg?.message?.extendedTextMessage?.contextInfo;
+  const ctx = unwrapAnyMessage(msg?.message)?.extendedTextMessage?.contextInfo ||
+    msg?.message?.extendedTextMessage?.contextInfo;
   if (ctx?.mentionedJid?.[0]) return ctx.mentionedJid[0];
   if (ctx?.participant) return ctx.participant;
   const digits = cleanPhone(argText);
@@ -521,79 +360,15 @@ async function shortenUrl(longUrl) {
   return null;
 }
 
-async function callDownloadApi(mode, query) {
-  if (DOWNLOAD_API_URL) {
-    try {
-      const sep = DOWNLOAD_API_URL.includes("?") ? "&" : "?";
-      const url = `${DOWNLOAD_API_URL}${sep}type=${encodeURIComponent(mode)}&q=${encodeURIComponent(query)}`;
-      const resp = await fetch(url);
-      const data = await resp.json();
-      if (data && typeof data === "object") return data;
-    } catch (_) {}
-  }
-
-  if (mode === "song" || mode === "ytmp3") {
-    try {
-      const url = `https://itunes.apple.com/search?term=${encodeURIComponent(query)}&media=music&limit=1`;
-      const resp = await fetch(url);
-      const data = await resp.json();
-      const item = data?.results?.[0];
-      if (item) {
-        return {
-          title: item.trackName,
-          artist: item.artistName,
-          previewUrl: item.previewUrl || null
-        };
-      }
-    } catch (_) {}
-  }
-
-  return null;
-}
-
-async function handleMediaDownloadCommand(sock, from, cmd, argText) {
-  if (!argText) {
-    await sendTracked(sock, from, { text: `📥 Usage: *.${cmd} <link or query>*` });
-    return;
-  }
-
-  const apiRes = await callDownloadApi(cmd, argText);
-  const directMediaUrl = apiRes?.videoUrl || apiRes?.audioUrl || apiRes?.url || apiRes?.downloadUrl || null;
-  const title = apiRes?.title || argText;
-
-  if ((cmd === "song" || cmd === "ytmp3") && (apiRes?.previewUrl || directMediaUrl)) {
-    const audioLink = apiRes.previewUrl || directMediaUrl;
-    await sendTracked(sock, from, {
-      audio: { url: audioLink },
-      mimetype: "audio/mpeg",
-      fileName: `${title}.mp3`
-    });
-    return;
-  }
-
-  if (directMediaUrl && (cmd === "ytmp4" || cmd === "insta" || cmd === "tiktok")) {
-    try {
-      await sendTracked(sock, from, {
-        video: { url: directMediaUrl },
-        caption: `⬇️ *${cmd.toUpperCase()}*\n🎬 *${title}*`
-      });
-      return;
-    } catch (_) {}
-  }
-
-  await sendTracked(sock, from, {
-    text:
-      `⬇️ *${cmd.toUpperCase()}*\n` +
-      `• *Query:* ${argText}\n` +
-      `• *Info:* Configure \`DOWNLOAD_API_URL\` on Railway for direct media streams.`
-  });
-}
-
 function detectViewOncePayload(rawMsg) {
   const m = unwrapAnyMessage(rawMsg);
   if (!m) return null;
-  if (m.imageMessage) return { kind: "image", mediaObj: m.imageMessage, caption: m.imageMessage.caption || "" };
-  if (m.videoMessage) return { kind: "video", mediaObj: m.videoMessage, caption: m.videoMessage.caption || "" };
+  if (m.imageMessage) {
+    return { kind: "image", mediaObj: m.imageMessage, caption: m.imageMessage.caption || "" };
+  }
+  if (m.videoMessage) {
+    return { kind: "video", mediaObj: m.videoMessage, caption: m.videoMessage.caption || "" };
+  }
   if (m.audioMessage) {
     return {
       kind: "audio",
@@ -620,23 +395,30 @@ function cacheViewOnceIfPresent(chatJid, rawMsg) {
   }
 }
 
+async function downloadMediaBuffer(mediaObj, kind) {
+  const stream = await downloadContentFromMessage(mediaObj, kind);
+  const chunks = [];
+  for await (const c of stream) chunks.push(c);
+  return Buffer.concat(chunks);
+}
+
 async function extractViewOnceMedia(msg, chatJid) {
-  const ctx = msg?.message?.extendedTextMessage?.contextInfo;
+  const unwrappedMsg = unwrapAnyMessage(msg?.message);
+  const ctx =
+    unwrappedMsg?.extendedTextMessage?.contextInfo ||
+    msg?.message?.extendedTextMessage?.contextInfo;
   let payload = detectViewOncePayload(ctx?.quotedMessage);
   if (!payload && chatJid) {
     const cached = recentViewOnceByChat.get(chatJid);
-    if (cached && Date.now() - cached.savedAt < 15 * 60 * 1000) {
+    if (cached && Date.now() - cached.savedAt < 20 * 60 * 1000) {
       payload = detectViewOncePayload(cached.rawMsg);
     }
   }
-  if (!payload) return { ok: false, reason: "Reply to a View-Once media with .vv" };
+  if (!payload) return { ok: false, reason: "Reply to a View-Once photo, video, or voice note with .vv" };
   const mediaObj = payload.mediaObj;
   const hasMediaSource = Boolean(mediaObj?.mediaKey || mediaObj?.directPath || mediaObj?.url);
   if (!hasMediaSource) return { ok: false, reason: "View-Once media source missing." };
-  const stream = await downloadContentFromMessage(mediaObj, payload.kind);
-  const chunks = [];
-  for await (const c of stream) chunks.push(c);
-  const buffer = Buffer.concat(chunks);
+  const buffer = await downloadMediaBuffer(mediaObj, payload.kind);
   if (!buffer.length) return { ok: false, reason: "Empty media buffer." };
   return {
     ok: true,
@@ -680,15 +462,6 @@ function buildOwnerVCard() {
   );
 }
 
-function buildOwnerContactAndLinksText() {
-  return (
-    `👑 *${OWNER_NAME}*\n` +
-    `📞 *Contact:* +94 76 552 9447\n` +
-    `📢 *Channel:* ${CHANNEL_URL}\n` +
-    `👥 *Group:* ${GROUP_LINK}`
-  );
-}
-
 function buildStyledChannelMenuCard() {
   let out = `╭─「 🌸 *${toFancyFont(CHANNEL_NAME)}* 」\n`;
   out += `│ ✨ *${toFancyFont(BOT_NAME)}*\n`;
@@ -709,42 +482,13 @@ function buildStyledChannelMenuCard() {
   return out.trim();
 }
 
-async function sendTracked(sock, jid, content) {
-  const sent = await sock.sendMessage(jid, content);
-  if (sent?.key?.id) {
-    botSentIds.add(sent.key.id);
-    if (botSentIds.size > 1200) botSentIds.delete(botSentIds.values().next().value);
-  }
-  return sent;
-}
-
-async function sendFullMenuSequence(sock, from) {
-  const ownerCap = buildOwnerContactAndLinksText();
-  if (fs.existsSync(OWNER_IMAGE)) {
-    await sendTracked(sock, from, { image: fs.readFileSync(OWNER_IMAGE), caption: ownerCap });
-  } else {
-    await sendTracked(sock, from, { text: ownerCap });
-  }
-
-  await sendTracked(sock, from, {
-    contacts: { displayName: OWNER_NAME, contacts: [{ vcard: buildOwnerVCard() }] }
-  });
-
+async function sendFullMenuOnce(sock, from) {
   const menuCard = buildStyledChannelMenuCard();
   if (fs.existsSync(MENU_IMAGE)) {
     await sendTracked(sock, from, { image: fs.readFileSync(MENU_IMAGE), caption: menuCard });
   } else {
     await sendTracked(sock, from, { text: menuCard });
   }
-}
-
-async function autoReactToIncomingMsg(sock, chatJid, msg) {
-  if (!dbState.autoBotReact || !msg?.key?.id || !chatJid) return;
-  try {
-    await sock.sendMessage(chatJid, {
-      react: { text: dbState.botReactEmoji || "⚡", key: msg.key }
-    });
-  } catch (_) {}
 }
 
 function serializeSessionsStatus() {
@@ -804,6 +548,13 @@ async function startBotSession(phoneNumber, requestPairing = false) {
   const phone = cleanPhone(phoneNumber);
   if (!phone || phone.length < 8) throw new Error("Invalid phone number");
 
+  const prev = activeSessions.get(phone);
+  if (prev?.sock && !requestPairing) {
+    try {
+      prev.sock.end?.(new Error("Restarting session"));
+    } catch (_) {}
+  }
+
   const sessionDir = path.join(SESSIONS_ROOT, phone);
   fs.mkdirSync(sessionDir, { recursive: true });
 
@@ -821,14 +572,13 @@ async function startBotSession(phoneNumber, requestPairing = false) {
     browser: Browsers.ubuntu("Chrome")
   });
 
-  const existing = activeSessions.get(phone) || {};
   const record = {
     phone,
     enabled: true,
-    status: existing.status === "connected" ? "connected" : "starting",
+    status: "starting",
     lastReason: requestPairing ? "Waiting for link code entry" : "Connecting...",
-    pairingCode: existing.pairingCode || null,
-    onlineSince: existing.onlineSince || null,
+    pairingCode: null,
+    onlineSince: null,
     updatedAt: Date.now(),
     sock
   };
@@ -882,7 +632,7 @@ async function startBotSession(phoneNumber, requestPairing = false) {
 
       if (isLoggedOut401) {
         record.status = "disconnected";
-        record.lastReason = "Logged out (401) — Re-pair required";
+        record.lastReason = "Logged out (401) — Re-pair or Start from Admin";
         record.onlineSince = null;
         record.updatedAt = Date.now();
         dbState.sessionsMeta[phone] = {
@@ -913,7 +663,7 @@ async function startBotSession(phoneNumber, requestPairing = false) {
       };
       saveState(dbState);
       await delay(3000);
-      if (record.enabled !== false) {
+      if (record.enabled !== false && activeSessions.get(phone)?.sock === sock) {
         startBotSession(phone, false).catch(() => {});
       }
     }
@@ -921,41 +671,41 @@ async function startBotSession(phoneNumber, requestPairing = false) {
 
   sock.ev.on("messages.upsert", async ({ messages, type }) => {
     if (record.enabled === false) return;
-    if (type !== "notify") return;
+    if (type !== "notify" && type !== "append") return;
     const msg = messages?.[0];
     if (!msg?.message) return;
-    if (msg.key?.id && botSentIds.has(msg.key.id)) return;
 
-    const from = msg.key.remoteJid;
+    const msgId = msg.key?.id;
+    if (msgId) {
+      if (botSentIds.has(msgId)) return;
+      const dedupKey = `${phone}:${msgId}`;
+      if (processedMsgIds.has(dedupKey)) return;
+      processedMsgIds.add(dedupKey);
+      if (processedMsgIds.size > 4000) processedMsgIds.delete(processedMsgIds.values().next().value);
+    }
+
+    const from = msg.key?.remoteJid;
     if (from === "status@broadcast") {
-      await handleStatusAutoActions(sock, msg);
+      await handleStatusAutoViewAndReply(sock, msg);
       return;
     }
 
     if (from && msg.message) {
       cacheViewOnceIfPresent(from, msg.message);
-      cachePollIfPresent(from, msg.message);
     }
 
     const isFromLinkedAccount = Boolean(msg.key?.fromMe);
     const senderDigits = extractPhoneFromJid(msg.key?.participant || msg.key?.remoteJid || "");
 
     const text = getTextFromMessage(msg);
-    if (!from || !text) return;
+    if (!from) return;
 
-    const removedByAntiLink = await handleAntiLinkInGroup(sock, msg, from, text, isFromLinkedAccount, senderDigits);
-    if (removedByAntiLink) return;
-
-    if (!text.startsWith(".")) {
-      if (!isFromLinkedAccount) {
-        await autoReactToIncomingMsg(sock, from, msg);
-      }
-      return;
+    if (text) {
+      const removedByAntiLink = await handleAntiLinkInGroup(sock, msg, from, text, isFromLinkedAccount, senderDigits);
+      if (removedByAntiLink) return;
     }
 
-    if (!isFromLinkedAccount) {
-      await autoReactToIncomingMsg(sock, from, msg);
-    }
+    if (!text || !text.startsWith(".")) return;
 
     const parts = text.slice(1).trim().split(/\s+/);
     const cmd = (parts.shift() || "").toLowerCase();
@@ -963,15 +713,15 @@ async function startBotSession(phoneNumber, requestPairing = false) {
 
     try {
       if (cmd === "menu") {
-        await sendFullMenuSequence(sock, from);
-      } else if (cmd === "info" || cmd === "help") {
+        await sendFullMenuOnce(sock, from);
+      } else if (cmd === "info") {
         await sendTracked(sock, from, {
           text: `🌸 *${BOT_NAME}*\n👑 *${OWNER_NAME}*\n📞 +94 76 552 9447\n🔗 ${CHANNEL_URL}\n🌐 ${WEB_APP_URL}\nType *.menu*`
         });
       } else if (cmd === "ping") {
         const start = Date.now();
-        await sendTracked(sock, from, { text: `🏓 *${Date.now() - start}ms*` });
-      } else if (cmd === "pair" || cmd === "piar") {
+        await sendTracked(sock, from, { text: `🏓 Pong! *${Date.now() - start}ms*` });
+      } else if (cmd === "pair") {
         const targetPhone = cleanPhone(argText);
         if (!targetPhone || targetPhone.length < 8) {
           await sendTracked(sock, from, { text: "Usage: .pair 947xxxxxxxx" });
@@ -1005,9 +755,9 @@ async function startBotSession(phoneNumber, requestPairing = false) {
           return;
         }
         if (res.type === "image") {
-          await sendTracked(sock, from, { image: res.buffer, caption: res.caption || "🔓 .vv" });
+          await sendTracked(sock, from, { image: res.buffer, caption: res.caption || "🔓 View-Once Photo" });
         } else if (res.type === "video") {
-          await sendTracked(sock, from, { video: res.buffer, caption: res.caption || "🔓 .vv" });
+          await sendTracked(sock, from, { video: res.buffer, caption: res.caption || "🔓 View-Once Video" });
         } else if (res.type === "audio") {
           await sendTracked(sock, from, { audio: res.buffer, mimetype: res.mimetype, ptt: res.ptt });
         }
@@ -1015,7 +765,7 @@ async function startBotSession(phoneNumber, requestPairing = false) {
         const targetJid = resolveTargetJid(msg, argText, from);
         const ppUrl = await sock.profilePictureUrl(targetJid, "image").catch(() => null);
         if (!ppUrl) {
-          await sendTracked(sock, from, { text: "🖼️ No public DP found." });
+          await sendTracked(sock, from, { text: "🖼️ No public profile picture found." });
           return;
         }
         await sendTracked(sock, from, {
@@ -1024,40 +774,43 @@ async function startBotSession(phoneNumber, requestPairing = false) {
           mentions: targetJid.endsWith("@s.whatsapp.net") ? [targetJid] : []
         });
       } else if (cmd === "fulldp") {
-        const ctx = msg?.message?.extendedTextMessage?.contextInfo;
-        const unwrappedQuoted = unwrapAnyMessage(ctx?.quotedMessage);
         const unwrappedCurrent = unwrapAnyMessage(msg?.message);
+        const ctx =
+          unwrappedCurrent?.extendedTextMessage?.contextInfo ||
+          msg?.message?.extendedTextMessage?.contextInfo;
+        const unwrappedQuoted = unwrapAnyMessage(ctx?.quotedMessage);
         const imgObj = unwrappedQuoted?.imageMessage || unwrappedCurrent?.imageMessage;
         if (!imgObj) {
-          await sendTracked(sock, from, { text: "🖼️ Reply to any photo with *.fulldp* to set it as full DP." });
+          await sendTracked(sock, from, { text: "🖼️ Reply to a photo or send a photo with caption *.fulldp*" });
           return;
         }
-        const stream = await downloadContentFromMessage(imgObj, "image");
-        const chunks = [];
-        for await (const c of stream) chunks.push(c);
-        const imgBuffer = Buffer.concat(chunks);
+        const imgBuffer = await downloadMediaBuffer(imgObj, "image");
         if (!imgBuffer.length) {
-          await sendTracked(sock, from, { text: "❌ Could not read photo." });
+          await sendTracked(sock, from, { text: "❌ Could not download photo." });
           return;
         }
-        const botJid = sock.user?.id ? `${sock.user.id.split(":")[0]}@s.whatsapp.net` : null;
-        if (!botJid || typeof sock.updateProfilePicture !== "function") {
-          await sendTracked(sock, from, { text: "❌ Profile picture update not supported on this socket." });
+        const rawJid = sock.user?.id || "";
+        const botDigits = rawJid.split(":")[0].split("@")[0].replace(/\D/g, "");
+        const targetProfileJid = botDigits ? `${botDigits}@s.whatsapp.net` : rawJid;
+        if (!targetProfileJid || typeof sock.updateProfilePicture !== "function") {
+          await sendTracked(sock, from, { text: "❌ Profile picture update unavailable." });
           return;
         }
-        await sock.updateProfilePicture(botJid, imgBuffer);
-        await sendTracked(sock, from, { text: "✅ Full photo set as *Bot DP*!" });
-      } else if (cmd === "sticker" || cmd === "stiker" || cmd === "s") {
-        const ctx = msg?.message?.extendedTextMessage?.contextInfo;
-        const imgObj = ctx?.quotedMessage?.imageMessage || msg?.message?.imageMessage;
+        await sock.updateProfilePicture(targetProfileJid, imgBuffer);
+        await sendTracked(sock, from, { text: "✅ Full photo updated as *Bot DP*!" });
+      } else if (cmd === "sticker" || cmd === "s") {
+        const unwrappedCurrent = unwrapAnyMessage(msg?.message);
+        const ctx =
+          unwrappedCurrent?.extendedTextMessage?.contextInfo ||
+          msg?.message?.extendedTextMessage?.contextInfo;
+        const unwrappedQuoted = unwrapAnyMessage(ctx?.quotedMessage);
+        const imgObj = unwrappedQuoted?.imageMessage || unwrappedCurrent?.imageMessage;
         if (!imgObj) {
           await sendTracked(sock, from, { text: "🎨 Reply to or send an image with *.sticker*" });
           return;
         }
-        const stream = await downloadContentFromMessage(imgObj, "image");
-        const chunks = [];
-        for await (const c of stream) chunks.push(c);
-        await sendTracked(sock, from, { sticker: Buffer.concat(chunks) });
+        const imgBuffer = await downloadMediaBuffer(imgObj, "image");
+        await sendTracked(sock, from, { sticker: imgBuffer });
       } else if (cmd === "ai") {
         if (!argText) {
           await sendTracked(sock, from, { text: "🎨 Usage: .ai <prompt>" });
@@ -1074,12 +827,27 @@ async function startBotSession(phoneNumber, requestPairing = false) {
         await sendTracked(sock, from, {
           text: shortUrl ? `🔗 *Short Link:* ${shortUrl}` : "❌ Invalid URL"
         });
+      } else if (cmd === "film") {
+        if (!argText) {
+          await sendTracked(sock, from, { text: "🎬 Usage: .film <movie name>" });
+          return;
+        }
+        const info = await fetchFilmInfo(argText);
+        const cap = `🎬 *${info.title}* (${info.year})\n🎭 ${info.genre} | ⭐ ${info.rating}\n${info.plot}`;
+        if (info.poster) {
+          await sendTracked(sock, from, { image: { url: info.poster }, caption: cap });
+        } else {
+          await sendTracked(sock, from, { text: cap });
+        }
       } else if (cmd === "promote" || cmd === "demote") {
         if (!from.endsWith("@g.us")) {
           await sendTracked(sock, from, { text: "Groups only." });
           return;
         }
-        const ctx = msg?.message?.extendedTextMessage?.contextInfo;
+        const unwrappedCurrent = unwrapAnyMessage(msg?.message);
+        const ctx =
+          unwrappedCurrent?.extendedTextMessage?.contextInfo ||
+          msg?.message?.extendedTextMessage?.contextInfo;
         const target = ctx?.mentionedJid?.[0] || ctx?.participant;
         if (!target) {
           await sendTracked(sock, from, { text: `Reply or tag user to ${cmd}.` });
@@ -1101,7 +869,10 @@ async function startBotSession(phoneNumber, requestPairing = false) {
           await sendTracked(sock, from, { text: "Groups only." });
           return;
         }
-        const ctx = msg?.message?.extendedTextMessage?.contextInfo;
+        const unwrappedCurrent = unwrapAnyMessage(msg?.message);
+        const ctx =
+          unwrappedCurrent?.extendedTextMessage?.contextInfo ||
+          msg?.message?.extendedTextMessage?.contextInfo;
         const target = ctx?.mentionedJid?.[0] || ctx?.participant;
         if (!target) {
           await sendTracked(sock, from, { text: "Reply or tag user." });
@@ -1116,29 +887,6 @@ async function startBotSession(phoneNumber, requestPairing = false) {
         }
         await sock.groupSettingUpdate(from, cmd === "mute" ? "announcement" : "not_announcement");
         await sendTracked(sock, from, { text: `🔒 *${cmd === "mute" ? "MUTED" : "UNMUTED"}*.` });
-      } else if (cmd === "film") {
-        if (!argText) {
-          await sendTracked(sock, from, { text: "🎬 Usage: .film <name>" });
-          return;
-        }
-        const info = await fetchFilmInfo(argText);
-        const cap = `🎬 *${info.title}* (${info.year})\n🎭 ${info.genre} | ⭐ ${info.rating}\n${info.plot}`;
-        if (info.poster) {
-          await sendTracked(sock, from, { image: { url: info.poster }, caption: cap });
-        } else {
-          await sendTracked(sock, from, { text: cap });
-        }
-      } else if (["ytmp3", "ytmp4", "song", "insta", "tiktok"].includes(cmd)) {
-        await handleMediaDownloadCommand(sock, from, cmd, argText);
-      } else if (cmd === "follow") {
-        const res = await runChannelFollow(sock, argText || CHANNEL_URL);
-        await sendTracked(sock, from, { text: res.message });
-      } else if (cmd === "react") {
-        const res = await runChannelBulkReact(sock, argText);
-        await sendTracked(sock, from, { text: res.message });
-      } else if (cmd === "vote") {
-        const res = await runBulkPollVote(sock, msg, from, argText);
-        await sendTracked(sock, from, { text: res.message });
       }
     } catch (err) {
       console.error(`Command error (.${cmd}):`, err.message);
@@ -1178,6 +926,28 @@ app.post("/api/admin/login", (req, res) => {
   }
   res.json({ ok: true, email: String(email).trim().toLowerCase(), sessions: serializeSessionsStatus() });
 });
+app.post("/api/admin/session/start", async (req, res) => {
+  try {
+    const adminEmail = req.headers["x-admin-email"] || req.body?.adminEmail;
+    if (!isAuthorizedAdminEmail(adminEmail)) {
+      return res.status(403).json({ ok: false, error: "Admin email authorization required." });
+    }
+    const phone = cleanPhone(req.body?.phone);
+    if (!phone || phone.length < 8) return res.status(400).json({ ok: false, error: "Invalid phone" });
+
+    if (firestoreDb && !fs.existsSync(path.join(SESSIONS_ROOT, phone, "creds.json"))) {
+      const doc = await firestoreDb.collection(SESSION_COLLECTION).doc(phone).get();
+      if (doc.exists && Array.isArray(doc.data()?.chunks) && doc.data().chunks.length) {
+        deserializeAuthDir(path.join(SESSIONS_ROOT, phone), doc.data().chunks.join(""));
+      }
+    }
+
+    await startBotSession(phone, false);
+    res.json({ ok: true, sessions: serializeSessionsStatus() });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message || "Start failed" });
+  }
+});
 app.delete("/api/session/:phone", async (req, res) => {
   try {
     const adminEmail = req.headers["x-admin-email"] || req.body?.adminEmail;
@@ -1212,10 +982,12 @@ app.post("/api/pair", async (req, res) => {
 app.listen(PORT, "0.0.0.0", async () => {
   console.log(`${BOT_NAME} backend listening on port ${PORT}`);
   const restored = await restoreSessionsFromFirestore();
-  for (const ph of restored) {
-    const meta = dbState.sessionsMeta?.[ph];
-    if (meta?.status === "disconnected") continue;
-    console.log(`Restoring session from Firestore: ${ph}`);
+  const diskPhones = fs.existsSync(SESSIONS_ROOT)
+    ? fs.readdirSync(SESSIONS_ROOT).filter((d) => fs.existsSync(path.join(SESSIONS_ROOT, d, "creds.json")))
+    : [];
+  const allSaved = Array.from(new Set([...restored, ...diskPhones].map(cleanPhone).filter(Boolean)));
+  for (const ph of allSaved) {
+    console.log(`Starting saved session: ${ph}`);
     startBotSession(ph, false).catch((e) => console.error(`Restore start failed (${ph}):`, e.message));
   }
 });
