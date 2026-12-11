@@ -16,6 +16,7 @@ const {
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+const STARTED_AT = Date.now();
 
 const BOT_NAME = "DC MINI BOT 0.0";
 const SESSIONS_ROOT = path.join(__dirname, "sessions");
@@ -206,16 +207,19 @@ function toFancyFont(str) {
 
 const MENU_SECTIONS = [
   {
+    id: "basic",
     title: "Basic Commands",
-    cmds: [".menu", ".ping", ".info", ".owner", ".pair"]
+    cmds: [".menu", ".ping", ".alive", ".runtime", ".info", ".owner", ".pair"]
   },
   {
+    id: "tools",
     title: "Tool Commands",
-    cmds: [".vv", ".pp", ".fulldp", ".sticker", ".ai", ".link", ".film"]
+    cmds: [".vv", ".pp", ".fulldp", ".sticker", ".toimg", ".ai", ".link", ".film", ".quote", ".calc"]
   },
   {
+    id: "group",
     title: "Group Commands",
-    cmds: [".promote", ".demote", ".tagall", ".kick", ".mute", ".unmute"]
+    cmds: [".promote", ".demote", ".tagall", ".kick", ".mute", ".unmute", ".antilink", ".warn", ".ginfo"]
   }
 ];
 
@@ -225,15 +229,17 @@ function loadState() {
       const parsed = JSON.parse(fs.readFileSync(STATE_FILE, "utf8"));
       return {
         sessionsMeta: parsed.sessionsMeta || {},
+        warns: parsed.warns || {},
         autoStatusView: true,
         autoStatusReply: true,
-        antiLinkEnabled: true,
+        antiLinkEnabled: parsed.antiLinkEnabled !== false,
         statusReplyText: parsed.statusReplyText || "✨ Status viewed by DC MINI BOT 0.0!"
       };
     }
   } catch (_) {}
   return {
     sessionsMeta: {},
+    warns: {},
     autoStatusView: true,
     autoStatusReply: true,
     antiLinkEnabled: true,
@@ -252,6 +258,7 @@ const activeSessions = new Map();
 const botSentIds = new Set();
 const processedMsgIds = new Set();
 const recentViewOnceByChat = new Map();
+const recentViewOnceGlobal = [];
 
 const cleanPhone = (num) => {
   let d = String(num || "").replace(/\D/g, "");
@@ -267,6 +274,14 @@ const extractPhoneFromJid = (jid) => {
   return cleanPhone(base);
 };
 
+function formatUptime(ms) {
+  const totalSec = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(totalSec / 3600);
+  const m = Math.floor((totalSec % 3600) / 60);
+  const s = totalSec % 60;
+  return `${h}h ${m}m ${s}s`;
+}
+
 function containsLink(text) {
   if (!text) return false;
   return /(https?:\/\/|www\.|chat\.whatsapp\.com\/|whatsapp\.com\/channel\/|t\.me\/|telegram\.me\/|discord\.gg\/)/i.test(text);
@@ -276,7 +291,7 @@ async function sendTracked(sock, jid, content) {
   const sent = await sock.sendMessage(jid, content);
   if (sent?.key?.id) {
     botSentIds.add(sent.key.id);
-    if (botSentIds.size > 2000) botSentIds.delete(botSentIds.values().next().value);
+    if (botSentIds.size > 2500) botSentIds.delete(botSentIds.values().next().value);
   }
   return sent;
 }
@@ -333,12 +348,13 @@ async function handleAntiLinkInGroup(sock, msg, chatJid, text, isFromLinkedAccou
 
 function unwrapAnyMessage(rawMsg) {
   let m = rawMsg;
-  for (let i = 0; i < 6 && m; i++) {
+  for (let i = 0; i < 8 && m; i++) {
     if (m.ephemeralMessage?.message) m = m.ephemeralMessage.message;
     else if (m.viewOnceMessage?.message) m = m.viewOnceMessage.message;
     else if (m.viewOnceMessageV2?.message) m = m.viewOnceMessageV2.message;
     else if (m.viewOnceMessageV2Extension?.message) m = m.viewOnceMessageV2Extension.message;
     else if (m.documentWithCaptionMessage?.message) m = m.documentWithCaptionMessage.message;
+    else if (m.editedMessage?.message) m = m.editedMessage.message;
     else break;
   }
   return m || null;
@@ -347,6 +363,20 @@ function unwrapAnyMessage(rawMsg) {
 function getTextFromMessage(msg) {
   const m = unwrapAnyMessage(msg?.message);
   if (!m) return "";
+
+  if (m.buttonsResponseMessage?.selectedButtonId) {
+    return m.buttonsResponseMessage.selectedButtonId.trim();
+  }
+  if (m.templateButtonReplyMessage?.selectedId) {
+    return m.templateButtonReplyMessage.selectedId.trim();
+  }
+  if (m.interactiveResponseMessage?.nativeFlowResponseMessage?.paramsJson) {
+    try {
+      const parsed = JSON.parse(m.interactiveResponseMessage.nativeFlowResponseMessage.paramsJson);
+      if (parsed?.id) return String(parsed.id).trim();
+    } catch (_) {}
+  }
+
   return (
     m.conversation ||
     m.extendedTextMessage?.text ||
@@ -356,9 +386,21 @@ function getTextFromMessage(msg) {
   ).trim();
 }
 
+function getContextInfo(msg) {
+  const unwrapped = unwrapAnyMessage(msg?.message);
+  return (
+    unwrapped?.extendedTextMessage?.contextInfo ||
+    unwrapped?.imageMessage?.contextInfo ||
+    unwrapped?.videoMessage?.contextInfo ||
+    unwrapped?.audioMessage?.contextInfo ||
+    unwrapped?.stickerMessage?.contextInfo ||
+    msg?.message?.extendedTextMessage?.contextInfo ||
+    null
+  );
+}
+
 function resolveTargetJid(msg, argText, defaultFrom) {
-  const ctx = unwrapAnyMessage(msg?.message)?.extendedTextMessage?.contextInfo ||
-    msg?.message?.extendedTextMessage?.contextInfo;
+  const ctx = getContextInfo(msg);
   if (ctx?.mentionedJid?.[0]) return ctx.mentionedJid[0];
   if (ctx?.participant) return ctx.participant;
   const digits = cleanPhone(argText);
@@ -382,7 +424,7 @@ async function shortenUrl(longUrl) {
   return null;
 }
 
-function detectViewOncePayload(rawMsg) {
+function detectMediaPayload(rawMsg) {
   const m = unwrapAnyMessage(rawMsg);
   if (!m) return null;
   if (m.imageMessage) {
@@ -399,6 +441,9 @@ function detectViewOncePayload(rawMsg) {
       ptt: Boolean(m.audioMessage.ptt)
     };
   }
+  if (m.stickerMessage) {
+    return { kind: "sticker", mediaObj: m.stickerMessage, caption: "" };
+  }
   return null;
 }
 
@@ -412,8 +457,12 @@ function cacheViewOnceIfPresent(chatJid, rawMsg) {
     Boolean(unwrapped?.imageMessage?.viewOnce) ||
     Boolean(unwrapped?.videoMessage?.viewOnce) ||
     Boolean(unwrapped?.audioMessage?.viewOnce);
-  if (isVo && detectViewOncePayload(rawMsg)) {
-    recentViewOnceByChat.set(chatJid, { rawMsg, savedAt: Date.now() });
+  const payload = detectMediaPayload(rawMsg);
+  if (payload && (isVo || payload.kind === "image" || payload.kind === "video" || payload.kind === "audio")) {
+    const entry = { rawMsg, savedAt: Date.now(), isVo };
+    if (isVo) recentViewOnceByChat.set(chatJid, entry);
+    recentViewOnceGlobal.unshift({ chatJid, ...entry });
+    if (recentViewOnceGlobal.length > 40) recentViewOnceGlobal.pop();
   }
 }
 
@@ -425,23 +474,36 @@ async function downloadMediaBuffer(mediaObj, kind) {
 }
 
 async function extractViewOnceMedia(msg, chatJid) {
-  const unwrappedMsg = unwrapAnyMessage(msg?.message);
-  const ctx =
-    unwrappedMsg?.extendedTextMessage?.contextInfo ||
-    msg?.message?.extendedTextMessage?.contextInfo;
-  let payload = detectViewOncePayload(ctx?.quotedMessage);
+  const ctx = getContextInfo(msg);
+  let payload = detectMediaPayload(ctx?.quotedMessage);
+
   if (!payload && chatJid) {
     const cached = recentViewOnceByChat.get(chatJid);
-    if (cached && Date.now() - cached.savedAt < 20 * 60 * 1000) {
-      payload = detectViewOncePayload(cached.rawMsg);
+    if (cached && Date.now() - cached.savedAt < 30 * 60 * 1000) {
+      payload = detectMediaPayload(cached.rawMsg);
     }
   }
-  if (!payload) return { ok: false, reason: "Reply to a View-Once photo, video, or voice note with .vv" };
+
+  if (!payload) {
+    const recent = recentViewOnceGlobal.find((item) => Date.now() - item.savedAt < 30 * 60 * 1000);
+    if (recent) payload = detectMediaPayload(recent.rawMsg);
+  }
+
+  if (!payload) {
+    return { ok: false, reason: "Reply to a View-Once photo, video, or voice note with .vv" };
+  }
+
   const mediaObj = payload.mediaObj;
   const hasMediaSource = Boolean(mediaObj?.mediaKey || mediaObj?.directPath || mediaObj?.url);
-  if (!hasMediaSource) return { ok: false, reason: "View-Once media source missing." };
+  if (!hasMediaSource) {
+    return { ok: false, reason: "Media key/path missing. Try replying directly to the View-Once message." };
+  }
+
   const buffer = await downloadMediaBuffer(mediaObj, payload.kind);
-  if (!buffer.length) return { ok: false, reason: "Empty media buffer." };
+  if (!buffer.length) {
+    return { ok: false, reason: "Could not download media content." };
+  }
+
   return {
     ok: true,
     type: payload.kind,
@@ -450,6 +512,41 @@ async function extractViewOnceMedia(msg, chatJid) {
     mimetype: payload.mimetype,
     ptt: payload.ptt
   };
+}
+
+function getTargetImageObject(msg) {
+  const unwrappedCurrent = unwrapAnyMessage(msg?.message);
+  const ctx = getContextInfo(msg);
+  const unwrappedQuoted = unwrapAnyMessage(ctx?.quotedMessage);
+  return (
+    unwrappedQuoted?.imageMessage ||
+    unwrappedCurrent?.imageMessage ||
+    ctx?.quotedMessage?.imageMessage ||
+    msg?.message?.imageMessage ||
+    null
+  );
+}
+
+function getTargetStickerObject(msg) {
+  const unwrappedCurrent = unwrapAnyMessage(msg?.message);
+  const ctx = getContextInfo(msg);
+  const unwrappedQuoted = unwrapAnyMessage(ctx?.quotedMessage);
+  return (
+    unwrappedQuoted?.stickerMessage ||
+    unwrappedCurrent?.stickerMessage ||
+    ctx?.quotedMessage?.stickerMessage ||
+    msg?.message?.stickerMessage ||
+    null
+  );
+}
+
+function safeEvalMath(expr) {
+  const cleaned = String(expr || "").replace(/[^0-9+\-*/().%\s]/g, "").trim();
+  if (!cleaned) return null;
+  const fn = new Function(`"use strict"; return (${cleaned});`);
+  const result = fn();
+  if (typeof result !== "number" || !Number.isFinite(result)) return null;
+  return result;
 }
 
 async function fetchFilmInfo(query) {
@@ -484,32 +581,63 @@ function buildOwnerVCard() {
   );
 }
 
-function buildStyledChannelMenuCard() {
-  let out = `╭─「 🌸 *${toFancyFont(CHANNEL_NAME)}* 」\n`;
-  out += `│ ✨ *${toFancyFont(BOT_NAME)}*\n`;
-  out += `│ 🔗 ${CHANNEL_URL}\n`;
-  out += `╰──────────────────────◉\n`;
-
-  for (const sec of MENU_SECTIONS) {
-    out += `\n╭─「 ✿ *${toFancyFont(sec.title)}* 」\n`;
-    for (const cmdStr of sec.cmds) {
-      out += `│ ❀ *${toFancyFont(cmdStr)}*\n`;
-    }
-    out += `╰──────────────────────◉`;
+function buildCategoryCard(sectionKey) {
+  const sec = MENU_SECTIONS.find((s) => s.id === sectionKey);
+  if (!sec) return buildMainMenuCaption();
+  let out = `╭─「 ✿ *${toFancyFont(sec.title)}* 」\n`;
+  for (const cmdStr of sec.cmds) {
+    out += `│ ❀ *${toFancyFont(cmdStr)}*\n`;
   }
-
-  out += `\n╭─「 🌐 *${toFancyFont("Bot Web App")}* 」\n`;
-  out += `│ 🔗 ${WEB_APP_URL}\n`;
-  out += `╰──────────────────────◉`;
+  out += `╰──────────────────────◉\nType *.menu* to return to main buttons.`;
   return out.trim();
 }
 
-async function sendFullMenuOnce(sock, from) {
-  const menuCard = buildStyledChannelMenuCard();
-  if (fs.existsSync(MENU_IMAGE)) {
-    await sendTracked(sock, from, { image: fs.readFileSync(MENU_IMAGE), caption: menuCard });
-  } else {
-    await sendTracked(sock, from, { text: menuCard });
+function buildMainMenuCaption() {
+  let out = `╭─「 🌸 *${toFancyFont(CHANNEL_NAME)}* 」\n`;
+  out += `│ ✨ *${toFancyFont(BOT_NAME)}*\n`;
+  out += `│ 🔗 ${CHANNEL_URL}\n`;
+  out += `╰──────────────────────◉\n\n`;
+  out += `Select a button or reply with a number:\n`;
+  out += `1️⃣ *Basic Commands* (.menu, .ping, .alive, .runtime, .info, .owner, .pair)\n`;
+  out += `2️⃣ *Tool Commands* (.vv, .pp, .fulldp, .sticker, .toimg, .ai, .link, .film, .quote, .calc)\n`;
+  out += `3️⃣ *Group Commands* (.promote, .demote, .tagall, .kick, .mute, .unmute, .antilink, .warn, .ginfo)\n`;
+  out += `4️⃣ *Owner & Links* (.owner)\n\n`;
+  out += `🌐 *Web App:* ${WEB_APP_URL}`;
+  return out.trim();
+}
+
+async function sendButtonMenu(sock, from, sectionKey = null) {
+  const caption = sectionKey ? buildCategoryCard(sectionKey) : buildMainMenuCaption();
+  const buttons = [
+    { buttonId: ".menu basic", buttonText: { displayText: "1. Basic" }, type: 1 },
+    { buttonId: ".menu tools", buttonText: { displayText: "2. Tools" }, type: 1 },
+    { buttonId: ".menu group", buttonText: { displayText: "3. Group" }, type: 1 },
+    { buttonId: ".owner", buttonText: { displayText: "4. Owner" }, type: 1 }
+  ];
+
+  const payload = fs.existsSync(MENU_IMAGE)
+    ? {
+        image: fs.readFileSync(MENU_IMAGE),
+        caption,
+        footer: BOT_NAME,
+        buttons,
+        headerType: 4
+      }
+    : {
+        text: caption,
+        footer: BOT_NAME,
+        buttons,
+        headerType: 1
+      };
+
+  try {
+    await sendTracked(sock, from, payload);
+  } catch (_) {
+    if (fs.existsSync(MENU_IMAGE)) {
+      await sendTracked(sock, from, { image: fs.readFileSync(MENU_IMAGE), caption });
+    } else {
+      await sendTracked(sock, from, { text: caption });
+    }
   }
 }
 
@@ -703,7 +831,7 @@ async function startBotSession(phoneNumber, requestPairing = false) {
       const dedupKey = `${phone}:${msgId}`;
       if (processedMsgIds.has(dedupKey)) return;
       processedMsgIds.add(dedupKey);
-      if (processedMsgIds.size > 4000) processedMsgIds.delete(processedMsgIds.values().next().value);
+      if (processedMsgIds.size > 4500) processedMsgIds.delete(processedMsgIds.values().next().value);
     }
 
     const from = msg.key?.remoteJid;
@@ -719,12 +847,23 @@ async function startBotSession(phoneNumber, requestPairing = false) {
     const isFromLinkedAccount = Boolean(msg.key?.fromMe);
     const senderDigits = extractPhoneFromJid(msg.key?.participant || msg.key?.remoteJid || "");
 
-    const text = getTextFromMessage(msg);
+    const rawText = getTextFromMessage(msg);
     if (!from) return;
 
-    if (text) {
-      const removedByAntiLink = await handleAntiLinkInGroup(sock, msg, from, text, isFromLinkedAccount, senderDigits);
+    if (rawText) {
+      const removedByAntiLink = await handleAntiLinkInGroup(sock, msg, from, rawText, isFromLinkedAccount, senderDigits);
       if (removedByAntiLink) return;
+    }
+
+    let text = rawText;
+    if (!text.startsWith(".") && ["1", "2", "3", "4"].includes(text)) {
+      const quickMap = {
+        "1": ".menu basic",
+        "2": ".menu tools",
+        "3": ".menu group",
+        "4": ".owner"
+      };
+      text = quickMap[text];
     }
 
     if (!text || !text.startsWith(".")) return;
@@ -735,7 +874,16 @@ async function startBotSession(phoneNumber, requestPairing = false) {
 
     try {
       if (cmd === "menu") {
-        await sendFullMenuOnce(sock, from);
+        const sub = argText.toLowerCase();
+        if (["basic", "tools", "group"].includes(sub)) {
+          await sendButtonMenu(sock, from, sub);
+        } else {
+          await sendButtonMenu(sock, from, null);
+        }
+      } else if (cmd === "alive" || cmd === "runtime") {
+        await sendTracked(sock, from, {
+          text: `🌸 *${BOT_NAME}* is *ONLINE*!\n⏱️ *Uptime:* ${formatUptime(Date.now() - STARTED_AT)}\n🔗 ${CHANNEL_URL}`
+        });
       } else if (cmd === "info") {
         await sendTracked(sock, from, {
           text: `🌸 *${BOT_NAME}*\n👑 *${OWNER_NAME}*\n📞 +94 76 552 9447\n🔗 ${CHANNEL_URL}\n🌐 ${WEB_APP_URL}\nType *.menu*`
@@ -787,21 +935,19 @@ async function startBotSession(phoneNumber, requestPairing = false) {
         const targetJid = resolveTargetJid(msg, argText, from);
         const ppUrl = await sock.profilePictureUrl(targetJid, "image").catch(() => null);
         if (!ppUrl) {
-          await sendTracked(sock, from, { text: "🖼️ No public profile picture found." });
+          await sendTracked(sock, from, { text: "🖼️ No public profile picture found for this user/chat." });
           return;
         }
+        const imgResp = await fetch(ppUrl);
+        const arrayBuf = await imgResp.arrayBuffer();
+        const ppBuf = Buffer.from(arrayBuf);
         await sendTracked(sock, from, {
-          image: { url: ppUrl },
-          caption: `🖼️ @${targetJid.split("@")[0]}`,
+          image: ppBuf,
+          caption: `🖼️ Profile Picture: @${targetJid.split("@")[0]}`,
           mentions: targetJid.endsWith("@s.whatsapp.net") ? [targetJid] : []
         });
-      } else if (cmd === "fulldp") {
-        const unwrappedCurrent = unwrapAnyMessage(msg?.message);
-        const ctx =
-          unwrappedCurrent?.extendedTextMessage?.contextInfo ||
-          msg?.message?.extendedTextMessage?.contextInfo;
-        const unwrappedQuoted = unwrapAnyMessage(ctx?.quotedMessage);
-        const imgObj = unwrappedQuoted?.imageMessage || unwrappedCurrent?.imageMessage;
+      } else if (cmd === "fulldp" || cmd === "fullpp") {
+        const imgObj = getTargetImageObject(msg);
         if (!imgObj) {
           await sendTracked(sock, from, { text: "🖼️ Reply to a photo or send a photo with caption *.fulldp*" });
           return;
@@ -812,9 +958,10 @@ async function startBotSession(phoneNumber, requestPairing = false) {
           return;
         }
         const processedBuffer = await sharp(rawBuffer)
-          .resize(640, 640, { fit: "inside", withoutEnlargement: true })
+          .resize(800, 800, { fit: "inside", withoutEnlargement: true })
           .jpeg({ quality: 92 })
           .toBuffer();
+
         const rawJid = sock.user?.id || "";
         const botDigits = rawJid.split(":")[0].split("@")[0].replace(/\D/g, "");
         const targetProfileJid = botDigits ? `${botDigits}@s.whatsapp.net` : rawJid;
@@ -825,12 +972,7 @@ async function startBotSession(phoneNumber, requestPairing = false) {
         await sock.updateProfilePicture(targetProfileJid, processedBuffer);
         await sendTracked(sock, from, { text: "✅ Full photo updated as *Bot DP*!" });
       } else if (cmd === "sticker" || cmd === "s") {
-        const unwrappedCurrent = unwrapAnyMessage(msg?.message);
-        const ctx =
-          unwrappedCurrent?.extendedTextMessage?.contextInfo ||
-          msg?.message?.extendedTextMessage?.contextInfo;
-        const unwrappedQuoted = unwrapAnyMessage(ctx?.quotedMessage);
-        const imgObj = unwrappedQuoted?.imageMessage || unwrappedCurrent?.imageMessage;
+        const imgObj = getTargetImageObject(msg);
         if (!imgObj) {
           await sendTracked(sock, from, { text: "🎨 Reply to or send an image with *.sticker*" });
           return;
@@ -841,6 +983,15 @@ async function startBotSession(phoneNumber, requestPairing = false) {
           .webp({ quality: 85 })
           .toBuffer();
         await sendTracked(sock, from, { sticker: stickerBuffer });
+      } else if (cmd === "toimg") {
+        const stkObj = getTargetStickerObject(msg);
+        if (!stkObj) {
+          await sendTracked(sock, from, { text: "🖼️ Reply to a sticker with *.toimg*" });
+          return;
+        }
+        const rawWebp = await downloadMediaBuffer(stkObj, "sticker");
+        const pngBuf = await sharp(rawWebp).png().toBuffer();
+        await sendTracked(sock, from, { image: pngBuf, caption: "🖼️ Sticker to Image" });
       } else if (cmd === "ai") {
         if (!argText) {
           await sendTracked(sock, from, { text: "🎨 Usage: .ai <prompt>" });
@@ -869,15 +1020,27 @@ async function startBotSession(phoneNumber, requestPairing = false) {
         } else {
           await sendTracked(sock, from, { text: cap });
         }
+      } else if (cmd === "quote") {
+        const quotes = [
+          "✨ Consistency turns small daily steps into big results.",
+          "🌸 Calm mind, clear focus, steady progress.",
+          "🚀 Build, test, refine, and keep moving forward."
+        ];
+        const picked = quotes[Math.floor(Math.random() * quotes.length)];
+        await sendTracked(sock, from, { text: `💬 ${picked}` });
+      } else if (cmd === "calc") {
+        const val = safeEvalMath(argText);
+        if (val === null) {
+          await sendTracked(sock, from, { text: "🧮 Usage: .calc (12 + 8) * 3" });
+          return;
+        }
+        await sendTracked(sock, from, { text: `🧮 *${argText}* = *${val}*` });
       } else if (cmd === "promote" || cmd === "demote") {
         if (!from.endsWith("@g.us")) {
           await sendTracked(sock, from, { text: "Groups only." });
           return;
         }
-        const unwrappedCurrent = unwrapAnyMessage(msg?.message);
-        const ctx =
-          unwrappedCurrent?.extendedTextMessage?.contextInfo ||
-          msg?.message?.extendedTextMessage?.contextInfo;
+        const ctx = getContextInfo(msg);
         const target = ctx?.mentionedJid?.[0] || ctx?.participant;
         if (!target) {
           await sendTracked(sock, from, { text: `Reply or tag user to ${cmd}.` });
@@ -899,10 +1062,7 @@ async function startBotSession(phoneNumber, requestPairing = false) {
           await sendTracked(sock, from, { text: "Groups only." });
           return;
         }
-        const unwrappedCurrent = unwrapAnyMessage(msg?.message);
-        const ctx =
-          unwrappedCurrent?.extendedTextMessage?.contextInfo ||
-          msg?.message?.extendedTextMessage?.contextInfo;
+        const ctx = getContextInfo(msg);
         const target = ctx?.mentionedJid?.[0] || ctx?.participant;
         if (!target) {
           await sendTracked(sock, from, { text: "Reply or tag user." });
@@ -917,6 +1077,44 @@ async function startBotSession(phoneNumber, requestPairing = false) {
         }
         await sock.groupSettingUpdate(from, cmd === "mute" ? "announcement" : "not_announcement");
         await sendTracked(sock, from, { text: `🔒 *${cmd === "mute" ? "MUTED" : "UNMUTED"}*.` });
+      } else if (cmd === "antilink") {
+        const mode = argText.toLowerCase();
+        if (mode === "on") dbState.antiLinkEnabled = true;
+        else if (mode === "off") dbState.antiLinkEnabled = false;
+        else dbState.antiLinkEnabled = !dbState.antiLinkEnabled;
+        saveState(dbState);
+        await sendTracked(sock, from, {
+          text: `🛡️ *Anti-Link* is now *${dbState.antiLinkEnabled ? "ON" : "OFF"}*.`
+        });
+      } else if (cmd === "warn") {
+        if (!from.endsWith("@g.us")) {
+          await sendTracked(sock, from, { text: "Groups only." });
+          return;
+        }
+        const ctx = getContextInfo(msg);
+        const target = ctx?.mentionedJid?.[0] || ctx?.participant;
+        if (!target) {
+          await sendTracked(sock, from, { text: "Reply or tag user to warn." });
+          return;
+        }
+        const key = `${from}:${target}`;
+        const nextCount = (dbState.warns[key] || 0) + 1;
+        dbState.warns[key] = nextCount;
+        saveState(dbState);
+        await sendTracked(sock, from, {
+          text: `⚠️ *Warning ${nextCount}/3* for @${target.split("@")[0]}${argText ? `\nReason: ${argText}` : ""}`,
+          mentions: [target]
+        });
+      } else if (cmd === "ginfo") {
+        if (!from.endsWith("@g.us")) {
+          await sendTracked(sock, from, { text: "Groups only." });
+          return;
+        }
+        const meta = await sock.groupMetadata(from);
+        const admins = (meta?.participants || []).filter((p) => p.admin).length;
+        await sendTracked(sock, from, {
+          text: `👥 *Group:* ${meta?.subject || "Group"}\n👤 *Members:* ${(meta?.participants || []).length}\n🛡️ *Admins:* ${admins}`
+        });
       }
     } catch (err) {
       console.error(`Command error (.${cmd}):`, err.message);
