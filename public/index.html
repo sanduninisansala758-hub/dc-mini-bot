@@ -9,14 +9,12 @@
   <style>
     :root {
       --bg: #090510;
-      --card: rgba(24, 14, 38, 0.76);
-      --card-2: rgba(36, 18, 54, 0.92);
-      --border: rgba(244, 114, 182, 0.28);
+      --card: rgba(24, 14, 38, 0.78);
+      --card-2: rgba(36, 18, 54, 0.94);
+      --border: rgba(244, 114, 182, 0.3);
       --text: #fdf2f8;
       --muted: #d8b4fe;
       --rose: #f472b6;
-      --hack-bg: #040b08;
-      --hack-border: rgba(34, 197, 94, 0.45);
       --hack-green: #4ade80;
     }
 
@@ -45,11 +43,10 @@
       pointer-events: none;
       user-select: none;
       animation: fallPetal linear forwards;
-      filter: drop-shadow(0 4px 10px rgba(236, 72, 153, 0.35));
     }
     @keyframes fallPetal {
       0% { transform: translate3d(0, -30px, 0) rotate(0deg); opacity: 0.95; }
-      50% { transform: translate3d(26px, 50vh, 0) rotate(180deg); opacity: 0.85; }
+      50% { transform: translate3d(24px, 50vh, 0) rotate(180deg); opacity: 0.85; }
       100% { transform: translate3d(-24px, 108vh, 0) rotate(360deg); opacity: 0.1; }
     }
 
@@ -66,17 +63,12 @@
     }
     #splash.hide { opacity: 0; transform: scale(1.06); pointer-events: none; }
     .splash-avatar {
-      width: 108px;
-      height: 108px;
+      width: 104px;
+      height: 104px;
       border-radius: 50%;
       object-fit: cover;
       border: 3px solid var(--rose);
-      box-shadow: 0 0 40px rgba(244, 114, 182, 0.55);
-      animation: pulseAvatar 1.7s ease-in-out infinite;
-    }
-    @keyframes pulseAvatar {
-      0%, 100% { transform: scale(1); }
-      50% { transform: scale(1.06); }
+      box-shadow: 0 0 38px rgba(244, 114, 182, 0.55);
     }
 
     #loginGate {
@@ -94,30 +86,85 @@
     #loginGate.unlocked { opacity: 0; visibility: hidden; pointer-events: none; }
     .login-box {
       width: 100%;
-      max-width: 420px;
-      padding: 26px 22px;
+      max-width: 400px;
+      padding: 24px 20px;
       border-radius: 24px;
       background: var(--card-2);
       border: 1px solid var(--border);
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
     }
 
     .container {
       position: relative;
       z-index: 5;
-      max-width: 1040px;
+      max-width: 980px;
       margin: 0 auto;
-      padding: 20px 16px 64px;
+      padding: 18px 16px 48px;
+    }
+
+    .header-card {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 16px 18px;
+      border-radius: 22px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(16px);
+      margin-bottom: 14px;
+    }
+    .brand-row { display: flex; align-items: center; gap: 12px; }
+    .brand-pic {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 2px solid var(--rose);
+    }
+
+    /* Tab Navigation Bar */
+    .tab-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      padding: 8px;
+      border-radius: 20px;
+      background: rgba(18, 10, 28, 0.88);
+      border: 1px solid var(--border);
+      margin-bottom: 18px;
+    }
+    .tab-btn {
+      padding: 11px 8px;
+      border-radius: 14px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-weight: 800;
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .tab-btn.active {
+      background: linear-gradient(135deg, #db2777, #9333ea);
+      color: #ffffff;
+      box-shadow: 0 8px 20px rgba(219, 39, 119, 0.35);
+    }
+
+    .tab-page { display: none; animation: fadeIn 0.28s ease; }
+    .tab-page.active { display: block; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
     }
 
     .banner-stage {
       position: relative;
-      height: 215px;
-      border-radius: 24px;
+      height: 195px;
+      border-radius: 22px;
       overflow: hidden;
       border: 1px solid var(--border);
-      box-shadow: 0 18px 45px rgba(236, 72, 153, 0.25);
-      margin-bottom: 20px;
+      margin-bottom: 16px;
     }
     .banner-track {
       position: absolute;
@@ -135,37 +182,22 @@
       position: relative;
       z-index: 2;
       height: 100%;
-      padding: 20px;
+      padding: 18px;
       display: flex;
       flex-direction: column;
       justify-content: flex-end;
       background: linear-gradient(180deg, rgba(9,5,16,0.12) 0%, rgba(9,5,16,0.88) 100%);
     }
 
-    .top-bar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 14px;
-      padding: 18px 20px;
+    .card {
+      padding: 20px;
       border-radius: 22px;
       background: var(--card);
       border: 1px solid var(--border);
       backdrop-filter: blur(16px);
-      margin-bottom: 20px;
-    }
-    .profile-left { display: flex; align-items: center; gap: 14px; }
-    .profile-pic {
-      width: 64px;
-      height: 64px;
-      border-radius: 50%;
-      object-fit: cover;
-      border: 2px solid var(--rose);
-      box-shadow: 0 0 22px rgba(244, 114, 182, 0.45);
+      margin-bottom: 16px;
     }
 
-    .btn-group { display: flex; flex-wrap: wrap; gap: 10px; }
     .btn {
       display: inline-flex;
       align-items: center;
@@ -180,26 +212,14 @@
       font-size: 0.86rem;
       text-decoration: none;
       cursor: pointer;
-      transition: transform 0.2s ease, box-shadow 0.2s ease;
+      transition: transform 0.2s ease;
     }
-    .btn:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(244,114,182,0.28); }
+    .btn:hover { transform: translateY(-2px); }
+    .btn-rose { background: linear-gradient(135deg, #db2777, #9333ea); border: none; }
     .btn-wa { background: linear-gradient(135deg, #16a34a, #059669); border: none; }
     .btn-tg { background: linear-gradient(135deg, #0284c7, #2563eb); border: none; }
-    .btn-rose { background: linear-gradient(135deg, #db2777, #9333ea); border: none; }
+    .btn-copy { background: rgba(56, 189, 248, 0.18); border-color: rgba(56, 189, 248, 0.45); color: #bae6fd; }
 
-    .grid-2 {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(295px, 1fr));
-      gap: 18px;
-      margin-bottom: 24px;
-    }
-    .panel {
-      padding: 20px;
-      border-radius: 22px;
-      background: var(--card);
-      border: 1px solid var(--border);
-      backdrop-filter: blur(16px);
-    }
     input {
       width: 100%;
       padding: 12px 14px;
@@ -210,162 +230,46 @@
       margin-top: 8px;
       outline: none;
     }
+
     .code-box {
-      margin-top: 12px;
-      padding: 14px;
-      border-radius: 14px;
+      margin-top: 14px;
+      padding: 16px;
+      border-radius: 16px;
       background: rgba(6, 3, 12, 0.85);
       border: 1px dashed rgba(244,114,182,0.5);
       text-align: center;
-      min-height: 62px;
-      display: grid;
-      place-items: center;
+      min-height: 76px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
     }
-    .code-num { font-size: 1.5rem; font-weight: 900; letter-spacing: 5px; color: #f9a8d4; }
-
-    .menu-preview-img {
-      width: 100%;
-      max-height: 175px;
-      object-fit: cover;
-      border-radius: 16px;
-      border: 1px solid var(--border);
-      margin-bottom: 14px;
-    }
+    .code-num { font-size: 1.65rem; font-weight: 900; letter-spacing: 5px; color: #f9a8d4; }
 
     .cat-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(275px, 1fr));
-      gap: 18px;
-      margin-bottom: 24px;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
     }
-    .cat-card {
-      padding: 18px;
-      border-radius: 22px;
-      background: var(--card);
-      border: 1px solid var(--border);
-      backdrop-filter: blur(16px);
-      transition: transform 0.25s ease;
+    .cat-box {
+      padding: 14px;
+      border-radius: 18px;
+      background: rgba(18, 10, 30, 0.75);
+      border: 1px solid rgba(244,114,182,0.2);
     }
-    .cat-card:hover { transform: translateY(-4px); }
-    .cat-title {
-      font-weight: 800;
-      color: #f9a8d4;
-      padding-bottom: 8px;
-      margin-bottom: 10px;
-      border-bottom: 1px solid rgba(244,114,182,0.2);
-    }
-    .cmd-item {
-      padding: 9px 11px;
-      border-radius: 12px;
-      background: rgba(20, 10, 32, 0.65);
-      margin-bottom: 8px;
-    }
-    .cmd-name { font-weight: 800; color: #f5d0fe; font-size: 0.9rem; }
-    .cmd-desc { color: var(--muted); font-size: 0.8rem; margin-top: 2px; }
+    .cat-head { font-weight: 800; color: #f9a8d4; font-size: 0.92rem; margin-bottom: 8px; }
+    .cmd-line { font-size: 0.82rem; color: #f5d0fe; padding: 4px 0; border-bottom: 1px dashed rgba(255,255,255,0.06); }
 
-    /* Hacking Style Dark Cyber Team Card */
     .cyber-hack-card {
-      padding: 22px;
-      border-radius: 22px;
-      background: linear-gradient(145deg, rgba(4, 15, 10, 0.94), rgba(6, 24, 16, 0.92));
-      border: 1px solid var(--hack-border);
-      box-shadow: 0 0 32px rgba(34, 197, 94, 0.16), inset 0 0 24px rgba(16, 185, 129, 0.08);
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      margin-bottom: 20px;
-      position: relative;
-      overflow: hidden;
-    }
-    .cyber-hack-card::before {
-      content: "ROOT@DARK-CYBER:~# ./team --status";
-      display: block;
-      font-size: 0.78rem;
-      color: #86efac;
-      letter-spacing: 0.5px;
-      margin-bottom: 12px;
-      padding-bottom: 8px;
-      border-bottom: 1px dashed rgba(74, 222, 128, 0.3);
-    }
-    .cyber-flex {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 16px;
-    }
-    .team-logo {
-      width: 78px;
-      height: 78px;
-      border-radius: 16px;
-      object-fit: cover;
-      border: 2px solid var(--hack-green);
-      box-shadow: 0 0 20px rgba(74, 222, 128, 0.35);
-      background: #020805;
-    }
-    .cyber-heading {
-      font-size: 1.45rem;
-      font-weight: 900;
-      letter-spacing: 2px;
-      color: var(--hack-green);
-      text-shadow: 0 0 14px rgba(74, 222, 128, 0.45);
-    }
-    .cyber-lines {
-      margin-top: 6px;
-      font-size: 0.85rem;
-      color: #bbf7d0;
-      line-height: 1.5;
-    }
-
-    /* Owner & Developer Card */
-    .owner-card {
-      padding: 22px;
-      border-radius: 22px;
-      background: var(--card);
-      border: 1px solid var(--border);
-      backdrop-filter: blur(16px);
-      margin-bottom: 20px;
-    }
-    .owner-head {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 16px;
-      margin-bottom: 14px;
-    }
-    .owner-pic {
-      width: 84px;
-      height: 84px;
-      border-radius: 20px;
-      object-fit: cover;
-      border: 2px solid var(--rose);
-      box-shadow: 0 0 24px rgba(244, 114, 182, 0.4);
-      background: #1a0d2b;
-    }
-    .owner-bio {
-      color: var(--muted);
-      font-size: 0.9rem;
-      line-height: 1.55;
-      margin-bottom: 14px;
-    }
-
-    .support-box {
       padding: 20px;
       border-radius: 22px;
-      background: var(--card);
-      border: 1px solid var(--border);
-      backdrop-filter: blur(16px);
+      background: linear-gradient(145deg, rgba(4, 15, 10, 0.94), rgba(6, 24, 16, 0.92));
+      border: 1px solid rgba(34, 197, 94, 0.45);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      margin-bottom: 16px;
     }
-    .support-title {
-      font-size: 1.1rem;
-      font-weight: 800;
-      margin-bottom: 12px;
-      color: #fbcfe8;
-    }
-    .support-btns {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-    }
-
-    footer { margin-top: 34px; text-align: center; color: var(--muted); font-size: 0.84rem; }
+    .cyber-heading { font-size: 1.4rem; font-weight: 900; letter-spacing: 2px; color: var(--hack-green); }
   </style>
 </head>
 <body>
@@ -373,168 +277,169 @@
 
   <div id="splash">
     <img class="splash-avatar" src="/menu.png" alt="DC MINI BOT 0.0" />
-    <div style="margin-top:14px;font-size:1.45rem;font-weight:900;color:#fbcfe8;">DC MINI BOT 0.0</div>
-    <div style="margin-top:4px;color:#d8b4fe;font-size:0.86rem;">Cyber Dilishan (D. C. Dilah) • +94 76 552 9447</div>
+    <div style="margin-top:14px;font-size:1.4rem;font-weight:900;color:#fbcfe8;">DC MINI BOT 0.0</div>
+    <div style="margin-top:4px;color:#d8b4fe;font-size:0.84rem;">Cyber Dilishan (D. C. Dilah)</div>
   </div>
 
   <div id="loginGate">
     <form class="login-box" onsubmit="loginSubmit(event)">
       <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
-        <img src="/menu.png" alt="Logo" style="width:44px;height:44px;border-radius:50%;object-fit:cover;border:2px solid #f472b6;" />
+        <img src="/menu.png" alt="Logo" style="width:42px;height:42px;border-radius:50%;object-fit:cover;border:2px solid #f472b6;" />
         <div>
-          <h2 style="font-size:1.25rem;">DC MINI BOT 0.0 Login</h2>
-          <div style="font-size:0.78rem;color:#d8b4fe;">Cyber Dilishan (D. C. Dilah)</div>
+          <h2 style="font-size:1.2rem;">DC MINI BOT 0.0</h2>
+          <div style="font-size:0.76rem;color:#d8b4fe;">Cyber Dilishan (D. C. Dilah)</div>
         </div>
       </div>
       <input id="uInput" type="text" placeholder="Operator name or email" required />
       <input id="pInput" type="password" placeholder="Access key" required />
-      <div class="btn-group" style="margin-top:14px;">
-        <button class="btn btn-rose" style="flex:1;" type="submit">🌸 Enter Hub</button>
-        <button class="btn" type="button" onclick="quickLogin()">⚡ Quick Access</button>
+      <div style="display:flex;gap:8px;margin-top:14px;">
+        <button class="btn btn-rose" style="flex:1;" type="submit">🌸 Enter</button>
+        <button class="btn" type="button" onclick="quickLogin()">⚡ Demo</button>
       </div>
     </form>
   </div>
 
   <div class="container">
-    <section class="banner-stage">
-      <div class="banner-track"></div>
-      <div class="banner-overlay">
-        <div style="font-size:0.78rem;font-weight:700;color:#fbcfe8;">🌸 BLOSSOM EDITION • LIVE</div>
-        <div style="font-size:1.6rem;font-weight:900;margin-top:2px;">DC MINI BOT 0.0</div>
-        <div style="font-size:0.86rem;color:#f5d0fe;">Owner &amp; Dev: <strong>Cyber Dilishan (D. C. Dilah)</strong> • <strong>+94 76 552 9447</strong></div>
-      </div>
-    </section>
-
-    <header class="top-bar">
-      <div class="profile-left">
-        <img class="profile-pic" src="/menu.png" alt="Bot Profile" />
+    <header class="header-card">
+      <div class="brand-row">
+        <img class="brand-pic" src="/menu.png" alt="DC MINI BOT" />
         <div>
-          <div style="font-weight:800;font-size:1.05rem;">DC MINI BOT 0.0</div>
-          <div style="font-size:0.84rem;color:#d8b4fe;">Cyber Dilishan (D. C. Dilah)</div>
+          <div style="font-weight:900;font-size:1.05rem;">DC MINI BOT 0.0</div>
+          <div style="font-size:0.8rem;color:#d8b4fe;">Cyber Dilishan (D. C. Dilah)</div>
         </div>
       </div>
-      <div class="btn-group">
-        <a class="btn btn-wa" href="https://chat.whatsapp.com/Jk1R7GckPptJ0gbcjx6NPf?s=cl&p=a&iam=2" target="_blank" rel="noopener">👥 WhatsApp Group</a>
-        <a class="btn btn-tg" href="https://t.me/Dc_sell_store" target="_blank" rel="noopener">📣 Telegram Channel</a>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <a class="btn btn-wa" href="https://chat.whatsapp.com/Jk1R7GckPptJ0gbcjx6NPf?s=cl&p=a&iam=2" target="_blank" rel="noopener">👥 WA Group</a>
+        <a class="btn btn-tg" href="https://t.me/Dc_sell_store" target="_blank" rel="noopener">📣 Telegram</a>
       </div>
     </header>
 
-    <section class="grid-2">
-      <div class="panel">
-        <h2 style="font-size:1.08rem;">🔗 Activate Bot / Pairing Code</h2>
-        <p style="font-size:0.84rem;color:#d8b4fe;margin-top:4px;">Enter WhatsApp number with country code (e.g. 94765529447) or send <code>.pair 947xxxxxxxx</code> in WhatsApp.</p>
-        <div style="display:flex;gap:10px;align-items:center;">
-          <input id="phoneField" type="tel" placeholder="94765529447" />
-          <button class="btn btn-rose" style="margin-top:8px;" id="pairActionBtn" onclick="pairNumber()">Activate</button>
-        </div>
-        <div class="code-box" id="pairResult">
-          <span style="font-size:0.84rem;color:#d8b4fe;">Pairing code will appear here</span>
+    <nav class="tab-bar">
+      <button class="tab-btn active" data-tab="homeTab" onclick="switchTab('homeTab', this)">🏠 Home</button>
+      <button class="tab-btn" data-tab="pairTab" onclick="switchTab('pairTab', this)">🔗 Pairing</button>
+      <button class="tab-btn" data-tab="supportTab" onclick="switchTab('supportTab', this)">🛠 Support</button>
+      <button class="tab-btn" data-tab="teamTab" onclick="switchTab('teamTab', this)">🛡 Team & Dev</button>
+    </nav>
+
+    <!-- TAB 1: HOME -->
+    <section id="homeTab" class="tab-page active">
+      <div class="banner-stage">
+        <div class="banner-track"></div>
+        <div class="banner-overlay">
+          <div style="font-size:0.75rem;font-weight:800;color:#fbcfe8;">🌸 BLOSSOM EDITION • LIVE</div>
+          <div style="font-size:1.5rem;font-weight:900;">DC MINI BOT 0.0</div>
+          <div style="font-size:0.82rem;color:#f5d0fe;">Cyber Dilishan (D. C. Dilah) • +94 76 552 9447</div>
         </div>
       </div>
 
-      <div class="panel">
-        <h2 style="font-size:1.08rem;">📜 Menu Card Preview (menu.png)</h2>
-        <img class="menu-preview-img" src="/menu.png" alt="Menu Preview" />
-        <div style="font-size:0.84rem;color:#fbcfe8;">
-          Type <strong>.menu</strong> on WhatsApp to receive the categorized command card with <strong>menu.png</strong>.
+      <div class="card">
+        <div style="font-weight:800;font-size:1.05rem;margin-bottom:12px;">📜 Commands</div>
+        <div class="cat-grid" id="homeCats"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: PAIRING -->
+    <section id="pairTab" class="tab-page">
+      <div class="card">
+        <h2 style="font-size:1.12rem;margin-bottom:6px;">🔗 WhatsApp Pairing Code</h2>
+        <p style="font-size:0.84rem;color:#d8b4fe;">Enter number with country code (e.g. 94765529447).</p>
+        <div style="display:flex;gap:10px;align-items:center;">
+          <input id="phoneField" type="tel" placeholder="94765529447" />
+          <button class="btn btn-rose" style="margin-top:8px;" id="pairActionBtn" onclick="pairNumber()">Get Code</button>
+        </div>
+        <div class="code-box" id="pairResult">
+          <span style="font-size:0.84rem;color:#d8b4fe;">Generate a code to copy it automatically</span>
         </div>
       </div>
     </section>
 
-    <h2 style="font-size:1.18rem;margin-bottom:14px;">🌸 Categorized Commands</h2>
-    <section class="cat-grid" id="categoriesContainer"></section>
+    <!-- TAB 3: CONTACT SUPPORT -->
+    <section id="supportTab" class="tab-page">
+      <div class="card">
+        <h2 style="font-size:1.12rem;margin-bottom:12px;">🛠 Contact Support</h2>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;">
+          <a class="btn btn-wa" href="https://wa.me/94765529447" target="_blank" rel="noopener">📞 WhatsApp (+94 76 552 9447)</a>
+          <a class="btn btn-rose" href="https://chat.whatsapp.com/Jk1R7GckPptJ0gbcjx6NPf?s=cl&p=a&iam=2" target="_blank" rel="noopener">👥 WhatsApp Group</a>
+          <a class="btn btn-tg" href="https://t.me/Dc_sell_store" target="_blank" rel="noopener">📣 Telegram Channel</a>
+        </div>
+      </div>
+    </section>
 
-    <!-- Hacking Style Dark Cyber Team Section -->
-    <section class="cyber-hack-card">
-      <div class="cyber-flex">
-        <img class="team-logo" src="/team.png" alt="Dark Cyber Logo" onerror="this.src='/menu.png'" />
-        <div>
-          <div class="cyber-heading">DARK CYBER</div>
-          <div class="cyber-lines">
-            &gt; [SYSTEM] Elite Hacking &amp; Security Collective<br/>
-            &gt; [LEADER] Cyber Dilishan (D. C. Dilah)<br/>
-            &gt; [STATUS] ACTIVE // ENCRYPTED OPERATIONS
+    <!-- TAB 4: TEAM & DEVELOPER -->
+    <section id="teamTab" class="tab-page">
+      <div class="cyber-hack-card">
+        <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+          <img src="/team.png" alt="Dark Cyber" onerror="this.src='/menu.png'" style="width:74px;height:74px;border-radius:16px;object-fit:cover;border:2px solid #4ade80;" />
+          <div>
+            <div class="cyber-heading">DARK CYBER</div>
+            <div style="color:#bbf7d0;font-size:0.84rem;margin-top:4px;">
+              &gt; Hacking Team • Leader: Cyber Dilishan (D. C. Dilah)
+            </div>
           </div>
         </div>
       </div>
-    </section>
 
-    <!-- Owner & Developer Card -->
-    <section class="owner-card">
-      <div class="owner-head">
-        <img class="owner-pic" src="/owner.png" alt="Cyber Dilishan (D. C. Dilah)" onerror="this.src='/menu.png'" />
-        <div>
-          <div style="font-size:0.76rem;font-weight:800;color:#f9a8d4;letter-spacing:1px;">OWNER &amp; DEVELOPER</div>
-          <h2 style="font-size:1.3rem;margin-top:2px;">Cyber Dilishan (D. C. Dilah)</h2>
-          <div style="font-size:0.88rem;color:#fbcfe8;margin-top:3px;">WhatsApp: <strong>+94 76 552 9447</strong></div>
+      <div class="card">
+        <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:12px;">
+          <img src="/owner.png" alt="Cyber Dilishan (D. C. Dilah)" onerror="this.src='/menu.png'" style="width:78px;height:78px;border-radius:18px;object-fit:cover;border:2px solid #f472b6;" />
+          <div>
+            <div style="font-size:0.74rem;font-weight:800;color:#f9a8d4;">OWNER &amp; DEVELOPER</div>
+            <h2 style="font-size:1.25rem;">Cyber Dilishan (D. C. Dilah)</h2>
+            <div style="font-size:0.86rem;color:#fbcfe8;">+94 76 552 9447</div>
+          </div>
+        </div>
+        <p style="font-size:0.88rem;color:#d8b4fe;line-height:1.5;margin-bottom:14px;">
+          Software &amp; web developer, Ethical Hacking Engineer, and leader/owner of the Dark Cyber team.
+        </p>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;">
+          <a class="btn btn-wa" href="https://wa.me/94765529447" target="_blank" rel="noopener">💬 WhatsApp</a>
+          <a class="btn btn-tg" href="https://t.me/Dc_sell_store" target="_blank" rel="noopener">📣 Telegram Channel</a>
         </div>
       </div>
-      <p class="owner-bio">
-        Software &amp; web developer, Ethical Hacking Engineer, and the founder/leader of the Dark Cyber team — building automation tools, web platforms, and security-focused solutions.
-      </p>
-      <div class="btn-group">
-        <a class="btn btn-wa" href="https://wa.me/94765529447" target="_blank" rel="noopener">💬 WhatsApp (+94 76 552 9447)</a>
-        <a class="btn btn-tg" href="https://t.me/Dc_sell_store" target="_blank" rel="noopener">📣 Telegram Channel</a>
-      </div>
     </section>
-
-    <!-- Contact Support (3 Direct Buttons) -->
-    <section class="support-box">
-      <div class="support-title">🛠 Contact Support</div>
-      <div class="support-btns">
-        <a class="btn btn-wa" href="https://wa.me/94765529447" target="_blank" rel="noopener">📞 WhatsApp: +94 76 552 9447</a>
-        <a class="btn btn-rose" href="https://chat.whatsapp.com/Jk1R7GckPptJ0gbcjx6NPf?s=cl&p=a&iam=2" target="_blank" rel="noopener">👥 WhatsApp Group</a>
-        <a class="btn btn-tg" href="https://t.me/Dc_sell_store" target="_blank" rel="noopener">📣 Telegram Channel</a>
-      </div>
-    </section>
-
-    <footer>
-      DC MINI BOT 0.0 • Cyber Dilishan (D. C. Dilah) • +94 76 552 9447
-    </footer>
   </div>
 
   <script>
     const API_BASE = "https://dc-mini-bot-production-f248c583.up.railway.app";
+    let latestCode = "";
 
     const CATEGORIES = [
       {
-        category: "Main & Info",
+        category: "Core",
         items: [
-          { cmd: "menu", desc: "Show full menu card with menu.png" },
-          { cmd: "alive", desc: "Check DC MINI BOT 0.0 live status" },
-          { cmd: "ping", desc: "Check bot response latency" },
-          { cmd: "owner", desc: "Owner Cyber Dilishan (D. C. Dilah) details" },
-          { cmd: "group", desc: "Official WhatsApp community group" },
-          { cmd: "pair", desc: "Activate bot with number (.pair 947xxxxxxxx)" }
+          { cmd: "menu", desc: "Menu card" },
+          { cmd: "alive", desc: "Bot status" },
+          { cmd: "ping", desc: "Speed test" },
+          { cmd: "owner", desc: "Dev info" },
+          { cmd: "group", desc: "WA group" },
+          { cmd: "pair", desc: "Pair num" }
         ]
       },
       {
-        category: "Sports & Fun Events",
+        category: "Fun & Sport",
         items: [
-          { cmd: "score", desc: "Live cricket scores (.score or .score SL)" },
-          { cmd: "ship", desc: "Fun love compatibility (.ship @user1 @user2)" }
+          { cmd: "score", desc: "Live score" },
+          { cmd: "ship", desc: "Love meter" }
         ]
       },
       {
-        category: "Profile & View-Once Tools",
+        category: "Tools & AI",
         items: [
-          { cmd: "pp", desc: "Download WhatsApp DP (reply / @user / number)" },
-          { cmd: "vv", desc: "Unlock one-time photo/video/audio" }
+          { cmd: "pp", desc: "Get DP" },
+          { cmd: "vv", desc: "View-once" },
+          { cmd: "pdf", desc: "Img to PDF" },
+          { cmd: "link", desc: "Short URL" },
+          { cmd: "ai", desc: "AI photo" }
         ]
       },
       {
-        category: "Download & Media APIs",
+        category: "Media & Group",
         items: [
-          { cmd: "film", desc: "Film & movie info (.film Inception)" },
-          { cmd: "ytmp4", desc: "Download video via API (.ytmp4 <url or query>)" },
-          { cmd: "song", desc: "Download audio/song via API (.song <title or url>)" }
-        ]
-      },
-      {
-        category: "Group Management",
-        items: [
-          { cmd: "tagall", desc: "Tag all group members (.tagall [message])" },
-          { cmd: "kick", desc: "Remove replied or tagged member (Admin)" }
+          { cmd: "film", desc: "Movie info" },
+          { cmd: "ytmp4", desc: "Video DL" },
+          { cmd: "song", desc: "Audio DL" },
+          { cmd: "tagall", desc: "Tag all" },
+          { cmd: "kick", desc: "Kick user" }
         ]
       }
     ];
@@ -543,29 +448,39 @@
       const layer = document.getElementById("petalLayer");
       const glyphs = ["🌸", "🌷", "🍃", "🌺"];
       setInterval(() => {
-        if (!layer || layer.children.length > 26) return;
+        if (!layer || layer.children.length > 24) return;
         const p = document.createElement("div");
         p.className = "petal";
         p.textContent = glyphs[Math.floor(Math.random() * glyphs.length)];
         p.style.left = `${Math.random() * 100}vw`;
-        p.style.fontSize = `${14 + Math.random() * 12}px`;
+        p.style.fontSize = `${14 + Math.random() * 11}px`;
         const dur = 6 + Math.random() * 6;
         p.style.animationDuration = `${dur}s`;
         layer.appendChild(p);
         setTimeout(() => p.remove(), dur * 1000);
-      }, 650);
+      }, 700);
+    }
+
+    function switchTab(tabId, btn) {
+      document.querySelectorAll(".tab-page").forEach((p) => p.classList.remove("active"));
+      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+      document.getElementById(tabId)?.classList.add("active");
+      btn?.classList.add("active");
     }
 
     window.addEventListener("load", () => {
       spawnPetals();
-      if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/sw.js").catch(() => {});
-      }
-      setTimeout(() => document.getElementById("splash")?.classList.add("hide"), 1250);
+      if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+      setTimeout(() => document.getElementById("splash")?.classList.add("hide"), 1150);
       if (localStorage.getItem("dc_bot_logged") === "1") {
         document.getElementById("loginGate")?.classList.add("unlocked");
       }
-      renderCats();
+      document.getElementById("homeCats").innerHTML = CATEGORIES.map((c) => `
+        <div class="cat-box">
+          <div class="cat-head">${c.category}</div>
+          ${c.items.map((i) => `<div class="cmd-line">.${i.cmd} - ${i.desc}</div>`).join("")}
+        </div>
+      `).join("");
     });
 
     function loginSubmit(e) {
@@ -578,19 +493,20 @@
       document.getElementById("loginGate")?.classList.add("unlocked");
     }
 
-    function renderCats() {
-      const target = document.getElementById("categoriesContainer");
-      target.innerHTML = CATEGORIES.map((c) => `
-        <div class="cat-card">
-          <div class="cat-title">${c.category}</div>
-          ${c.items.map((item) => `
-            <div class="cmd-item">
-              <div class="cmd-name">.${item.cmd}</div>
-              <div class="cmd-desc">${item.desc}</div>
-            </div>
-          `).join("")}
-        </div>
-      `).join("");
+    async function copyCode() {
+      if (!latestCode) return;
+      try {
+        await navigator.clipboard.writeText(latestCode);
+      } catch (_) {
+        const tmp = document.createElement("textarea");
+        tmp.value = latestCode;
+        document.body.appendChild(tmp);
+        tmp.select();
+        document.execCommand("copy");
+        tmp.remove();
+      }
+      const st = document.getElementById("copyStatus");
+      if (st) st.textContent = "Copied!";
     }
 
     async function pairNumber() {
@@ -602,7 +518,7 @@
         return;
       }
       btn.disabled = true;
-      box.innerHTML = `<span style="color:#f9a8d4;">Activating &amp; requesting code...</span>`;
+      box.innerHTML = `<span style="color:#f9a8d4;">Generating code...</span>`;
       try {
         const res = await fetch(`${API_BASE}/api/pair`, {
           method: "POST",
@@ -611,12 +527,20 @@
         });
         const data = await res.json();
         if (data?.ok && data?.code) {
-          box.innerHTML = `<div><div class="code-num">${data.code}</div><div style="font-size:0.78rem;color:#86efac;margin-top:4px;">Link in WhatsApp → Linked Devices → Link with phone number</div></div>`;
+          latestCode = data.code;
+          box.innerHTML = `
+            <div class="code-num">${data.code}</div>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <button class="btn btn-copy" type="button" onclick="copyCode()">📋 Copy Code</button>
+              <span id="copyStatus" style="font-size:0.78rem;color:#86efac;">Auto-copying...</span>
+            </div>
+          `;
+          copyCode();
         } else {
-          box.innerHTML = `<span style="color:#fda4af;">${data?.error || "Failed to generate code"}</span>`;
+          box.innerHTML = `<span style="color:#fda4af;">${data?.error || "Failed"}</span>`;
         }
       } catch (err) {
-        box.innerHTML = `<span style="color:#fda4af;">Error: ${err.message}</span>`;
+        box.innerHTML = `<span style="color:#fda4af;">${err.message}</span>`;
       } finally {
         btn.disabled = false;
       }

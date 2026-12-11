@@ -7,10 +7,8 @@
   "background_color": "#090510",
   "theme_color": "#ec4899",
   "orientation": "portrait-primary",
-  "description": "DC MINI BOT 0.0 by Cyber Dilishan (D. C. Dilah) — Dark Cyber Edition",
   "icons": [
     { "src": "/menu.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/menu.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "/banner.png", "sizes": "512x512", "type": "image/png" }
+    { "src": "/menu.png", "sizes": "512x512", "type": "image/png" }
   ]
 }
