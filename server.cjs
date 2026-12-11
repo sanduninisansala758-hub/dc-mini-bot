@@ -17,13 +17,17 @@ const PORT = process.env.PORT || 3000;
 
 const SESSIONS_ROOT = path.join(__dirname, "sessions");
 const STATE_FILE = path.join(__dirname, "bot-state.json");
-const APK_FILE = path.join(__dirname, "public", "dc-mini-bot.apk");
+const PUBLIC_DIR = path.join(__dirname, "public");
+const MENU_IMAGE = path.join(PUBLIC_DIR, "menu.png");
+const APK_FILE = path.join(PUBLIC_DIR, "dc-mini-bot.apk");
 const GROUP_LINK = "https://chat.whatsapp.com/Jk1R7GckPptJ0gbcjx6NPf?s=cl&p=a&iam=2";
+const OWNER_PHONE = String(process.env.OWNER_PHONE || "94765529447").replace(/\D/g, "");
 const CRICKET_API_KEY = process.env.CRICKET_API_KEY || "";
+const DOWNLOAD_API_URL = process.env.DOWNLOAD_API_URL || "";
 
 app.use(cors());
 app.use(express.json());
-app.use(express.static(path.join(__dirname, "public")));
+app.use(express.static(PUBLIC_DIR));
 
 if (!fs.existsSync(SESSIONS_ROOT)) {
   fs.mkdirSync(SESSIONS_ROOT, { recursive: true });
@@ -33,34 +37,41 @@ const COMMAND_CATEGORIES = [
   {
     category: "Main & Info",
     items: [
-      { cmd: "menu", desc: "Show full categorized command menu" },
+      { cmd: "menu", desc: "Show full menu card with menu.png" },
       { cmd: "alive", desc: "Check DC MINI BOT 0.0 live status" },
-      { cmd: "ping", desc: "Check bot response latency" },
-      { cmd: "owner", desc: "Owner DC DILA & developer details" },
-      { cmd: "group", desc: "Official WhatsApp community group link" }
+      { cmd: "ping", desc: "Check bot response speed" },
+      { cmd: "owner", desc: "Owner DC DILA & developer contact" },
+      { cmd: "group", desc: "Official WhatsApp community group" },
+      { cmd: "pair", desc: "Activate bot with number (.pair 947xxxxxxxx)" }
     ]
   },
   {
     category: "Sports & Fun Events",
     items: [
-      { cmd: "score", desc: "Live cricket match scores (e.g. .score SL or .score)" },
-      { cmd: "ship", desc: "Fun love compatibility meter (.ship @user1 @user2)" }
+      { cmd: "score", desc: "Live cricket scores (.score or .score SL)" },
+      { cmd: "ship", desc: "Fun love compatibility (.ship @user1 @user2)" }
     ]
   },
   {
-    category: "Media & Profile Tools",
+    category: "Profile & View-Once Tools",
     items: [
-      { cmd: "pp", desc: "Download WhatsApp profile photo (reply / @user / number)" },
-      { cmd: "vv", desc: "Unlock & resend replied View-Once photo/video/audio" },
-      { cmd: "film", desc: "Search movie/film info (e.g. .film Avatar)" },
-      { cmd: "ytmp4", desc: "Request video media info/link" }
+      { cmd: "pp", desc: "Download WhatsApp DP (reply / @user / number)" },
+      { cmd: "vv", desc: "Unlock one-time photo/video/audio" }
+    ]
+  },
+  {
+    category: "Download & Media APIs",
+    items: [
+      { cmd: "film", desc: "Film & movie info (.film Inception)" },
+      { cmd: "ytmp4", desc: "Download video via API (.ytmp4 <url or query>)" },
+      { cmd: "song", desc: "Download audio/song via API (.song <title or url>)" }
     ]
   },
   {
     category: "Group Management",
     items: [
-      { cmd: "tagall", desc: "Mention all members in a WhatsApp group" },
-      { cmd: "kick", desc: "Remove mentioned or replied member (Admin)" }
+      { cmd: "tagall", desc: "Tag all group members (.tagall [message])" },
+      { cmd: "kick", desc: "Remove replied or tagged member (Admin)" }
     ]
   }
 ];
@@ -82,6 +93,7 @@ function saveState(st) {
 
 let dbState = loadState();
 const activeSessions = new Map();
+const botSentIds = new Set();
 
 const cleanPhone = (num) => String(num || "").replace(/\D/g, "");
 
@@ -101,11 +113,8 @@ function resolveTargetJid(msg, argText, defaultFrom) {
   const ctx = msg?.message?.extendedTextMessage?.contextInfo;
   if (ctx?.mentionedJid?.[0]) return ctx.mentionedJid[0];
   if (ctx?.participant) return ctx.participant;
-
   const digits = cleanPhone(argText);
-  if (digits && digits.length >= 8) {
-    return `${digits}@s.whatsapp.net`;
-  }
+  if (digits && digits.length >= 8) return `${digits}@s.whatsapp.net`;
   return defaultFrom;
 }
 
@@ -115,19 +124,12 @@ function computeShipPercent(jidA, jidB) {
   for (let i = 0; i < pair.length; i++) {
     hash = (hash * 31 + pair.charCodeAt(i)) % 100000;
   }
-  return (hash % 89) + 12; // 12% - 100%
+  return (hash % 89) + 12;
 }
 
 function buildLoveBar(pct) {
   const filled = Math.max(1, Math.min(10, Math.round(pct / 10)));
-  return "❤️".repeat(filled) + "🤍".repeat(10 - filled);
-}
-
-function getShipCaption(pct, n1, n2) {
-  if (pct >= 90) return `🔥 *ULTIMATE MATCH!* ${n1} & ${n2} are practically soulmates!`;
-  if (pct >= 75) return `💖 *HIGH VIBE!* Strong chemistry between ${n1} & ${n2}!`;
-  if (pct >= 50) return `✨ *SWEET DUO!* Good spark between ${n1} & ${n2}.`;
-  return `😄 *FUN ROAST!* ${n1} & ${n2} need extra tea/coffee together!`;
+  return "🌸".repeat(filled) + "🤍".repeat(10 - filled);
 }
 
 async function fetchCricketScoreText(query) {
@@ -145,12 +147,14 @@ async function fetchCricketScoreText(query) {
         : matches;
       const list = (filtered.length ? filtered : matches).slice(0, 5);
       if (list.length) {
-        let out = `🏏 *LIVE CRICKET SCORE — DC MINI BOT 0.0*\n\n`;
+        let out = "🏏 *LIVE CRICKET SCORE — DC MINI BOT 0.0*\n\n";
         for (const m of list) {
           out +=
-            `• *${m.name || `${m.t1 || "Team 1"} vs ${m.t2 || "Team 2"}`}*\n` +
-            `  📊 ${m.t1s || ""} | ${m.t2s || ""}\n` +
-            `  📌 ${m.status || "Live / Scheduled"}\n\n`;
+            `┏━━━━━━━━━━━━━━━━━━━━\n` +
+            `┃ 🏏 *${m.name || `${m.t1 || "Team 1"} vs ${m.t2 || "Team 2"}`}*\n` +
+            `┃ 📊 ${m.t1s || "-"} | ${m.t2s || "-"}\n` +
+            `┃ 📌 ${m.status || "Live"}\n` +
+            `┗━━━━━━━━━━━━━━━━━━━━\n\n`;
         }
         return out.trim();
       }
@@ -158,11 +162,40 @@ async function fetchCricketScoreText(query) {
   }
 
   return (
-    `🏏 *LIVE CRICKET SCORE (.score)*\n` +
-    (q ? `🔍 *Filter:* ${query}\n` : "") +
-    `📌 Connect \`CRICKET_API_KEY\` in Railway environment variables to stream live JSON match scorecards automatically.\n` +
-    `✨ *DC MINI BOT 0.0* — Owner: DC DILA`
+    "┏━━━━━━━━━━━━━━━━━━━━\n" +
+    "┃ 🏏 *LIVE CRICKET SCORE (.score)*\n" +
+    (q ? `┃ 🔍 *Filter:* ${query}\n` : "") +
+    "┃ ⚡ Set `CRICKET_API_KEY` in Railway\n" +
+    "┃    for live match scorecards.\n" +
+    "┗━━━━━━━━━━━━━━━━━━━━"
   );
+}
+
+async function callDownloadApi(mode, query) {
+  if (DOWNLOAD_API_URL) {
+    try {
+      const sep = DOWNLOAD_API_URL.includes("?") ? "&" : "?";
+      const url = `${DOWNLOAD_API_URL}${sep}type=${encodeURIComponent(mode)}&q=${encodeURIComponent(query)}`;
+      const resp = await fetch(url);
+      return await resp.json();
+    } catch (_) {}
+  }
+  if (mode === "song") {
+    try {
+      const url = `https://itunes.apple.com/search?term=${encodeURIComponent(query)}&media=music&limit=1`;
+      const resp = await fetch(url);
+      const data = await resp.json();
+      const item = data?.results?.[0];
+      if (item) {
+        return {
+          title: item.trackName,
+          artist: item.artistName,
+          previewUrl: item.previewUrl || null
+        };
+      }
+    } catch (_) {}
+  }
+  return null;
 }
 
 async function extractQuotedViewOnce(msg) {
@@ -257,26 +290,40 @@ async function fetchFilmInfo(query) {
     runtime: "N/A",
     genre: "Film Query",
     imdbRating: "N/A",
-    plot: `Requested film: *${q}*. Try another movie title.`,
+    plot: `Requested film: *${q}*.`,
     poster: null
   };
 }
 
-function buildMenuText() {
+function buildMenuCardText() {
   let out =
-    "✦ *DC MINI BOT 0.0 — COMMAND MENU* ✦\n" +
+    "┏━━━━━━━━━━━━━━━━━━━━━━┓\n" +
+    "┃  🌸 *DC MINI BOT 0.0* 🌸  ┃\n" +
+    "┗━━━━━━━━━━━━━━━━━━━━━━┛\n" +
     "👑 *Owner:* DC DILA\n" +
     "🛠 *Dev:* +94 76 552 9447\n" +
     `👥 *Group:* ${GROUP_LINK}\n\n`;
 
   for (const cat of COMMAND_CATEGORIES) {
-    out += `◆ *${cat.category}*\n`;
+    out += `╭─❖ *${cat.category}*\n`;
     for (const item of cat.items) {
-      out += `   • *.${item.cmd}* — ${item.desc}\n`;
+      out += `│ ▸ *.${item.cmd}* — ${item.desc}\n`;
     }
-    out += "\n";
+    out += `╰───────────────────────\n\n`;
   }
   return out.trim();
+}
+
+async function sendTracked(sock, jid, content) {
+  const sent = await sock.sendMessage(jid, content);
+  if (sent?.key?.id) {
+    botSentIds.add(sent.key.id);
+    if (botSentIds.size > 1200) {
+      const first = botSentIds.values().next().value;
+      botSentIds.delete(first);
+    }
+  }
+  return sent;
 }
 
 async function startBotSession(phoneNumber, requestPairing = false) {
@@ -325,13 +372,16 @@ async function startBotSession(phoneNumber, requestPairing = false) {
       record.updatedAt = Date.now();
       if (sock.user?.id) {
         try {
-          await sock.sendMessage(sock.user.id, {
+          await sendTracked(sock, sock.user.id, {
             text:
-              "⚡ *DC MINI BOT 0.0* Connected!\n\n" +
+              "┏━━━━━━━━━━━━━━━━━━━━━━┓\n" +
+              "┃  ⚡ *BOT ACTIVATED* ⚡   ┃\n" +
+              "┗━━━━━━━━━━━━━━━━━━━━━━┛\n" +
+              "🤖 *Bot:* DC MINI BOT 0.0\n" +
               "👑 *Owner:* DC DILA\n" +
               "🛠 *Dev:* +94 76 552 9447\n" +
               `👥 *Group:* ${GROUP_LINK}\n\n` +
-              "Type *.menu* to view all commands."
+              "All commands work from your own WhatsApp too! Send *.menu*."
           });
         } catch (_) {}
       }
@@ -349,70 +399,110 @@ async function startBotSession(phoneNumber, requestPairing = false) {
   sock.ev.on("messages.upsert", async ({ messages, type }) => {
     if (type !== "notify") return;
     const msg = messages?.[0];
-    if (!msg?.message || msg.key?.fromMe) return;
+    if (!msg?.message) return;
+
+    if (msg.key?.id && botSentIds.has(msg.key.id)) return;
+
+    const isFromLinkedAccount = Boolean(msg.key?.fromMe);
+    const senderDigits = cleanPhone(msg.key?.participant || msg.key?.remoteJid || "");
+    const isOwnerOrLinked = isFromLinkedAccount || (OWNER_PHONE && senderDigits === OWNER_PHONE);
 
     const from = msg.key.remoteJid;
     const text = getTextFromMessage(msg);
-    if (!from) return;
+    if (!from || !text) return;
 
-    if (text && !text.startsWith(".")) {
+    if (!isFromLinkedAccount && !text.startsWith(".")) {
       if (text.toLowerCase() === "hi" || text.toLowerCase() === "hello") {
-        await sock.sendMessage(from, {
+        await sendTracked(sock, from, {
           text:
-            "👋 Hello! *DC MINI BOT 0.0* is online.\n" +
-            "Send *.menu* for commands or join:\n" +
-            GROUP_LINK
+            "┏━━━━━━━━━━━━━━━━━━━━━━┓\n" +
+            "┃  🌸 *DC MINI BOT 0.0* 🌸  ┃\n" +
+            "┗━━━━━━━━━━━━━━━━━━━━━━┛\n" +
+            "👋 Welcome! Type *.menu* for commands.\n" +
+            `👥 *Group:* ${GROUP_LINK}`
         });
       }
       return;
     }
 
-    if (!text || !text.startsWith(".")) return;
+    if (!text.startsWith(".")) return;
 
     const parts = text.slice(1).trim().split(/\s+/);
     const cmd = (parts.shift() || "").toLowerCase();
     const argText = parts.join(" ").trim();
 
     if (cmd === "menu" || cmd === "help") {
-      await sock.sendMessage(from, { text: buildMenuText() });
-    } else if (cmd === "alive") {
-      await sock.sendMessage(from, {
+      const caption = buildMenuCardText();
+      if (fs.existsSync(MENU_IMAGE)) {
+        await sendTracked(sock, from, {
+          image: fs.readFileSync(MENU_IMAGE),
+          caption
+        });
+      } else {
+        await sendTracked(sock, from, { text: caption });
+      }
+    } else if (cmd === "pair" || cmd === "activate") {
+      const targetPhone = cleanPhone(argText || (isOwnerOrLinked ? phone : ""));
+      if (!targetPhone || targetPhone.length < 8) {
+        await sendTracked(sock, from, {
+          text: "📲 Usage: *.pair 947xxxxxxxx*\nEnter full WhatsApp number with country code."
+        });
+        return;
+      }
+      await sendTracked(sock, from, {
+        text: `⏳ Generating pairing code for *${targetPhone}*...`
+      });
+      const rec = await startBotSession(targetPhone, true);
+      await sendTracked(sock, from, {
         text:
-          "⚡ *DC MINI BOT 0.0* is *ONLINE & ACTIVE*\n" +
+          "┏━━━━━━━━━━━━━━━━━━━━━━┓\n" +
+          "┃   🔐 *PAIRING CODE*    ┃\n" +
+          "┗━━━━━━━━━━━━━━━━━━━━━━┛\n" +
+          `📱 *Number:* ${rec.phone}\n` +
+          `🔢 *Code:* *${rec.pairingCode || "Pending"}*\n\n` +
+          "Open WhatsApp → *Linked Devices* → *Link with phone number*."
+      });
+    } else if (cmd === "alive") {
+      await sendTracked(sock, from, {
+        text:
+          "┏━━━━━━━━━━━━━━━━━━━━━━┓\n" +
+          "┃   ⚡ *BOT IS ALIVE*     ┃\n" +
+          "┗━━━━━━━━━━━━━━━━━━━━━━┛\n" +
+          "🤖 *Bot:* DC MINI BOT 0.0\n" +
           "👑 *Owner:* DC DILA\n" +
-          "🛠 *Developer:* +94 76 552 9447\n" +
+          "🛠 *Dev:* +94 76 552 9447\n" +
           `👥 *Group:* ${GROUP_LINK}`
       });
     } else if (cmd === "ping") {
       const start = Date.now();
-      await sock.sendMessage(from, {
-        text: `🏓 *Pong!* DC MINI BOT 0.0 speed: *${Date.now() - start}ms*`
+      await sendTracked(sock, from, {
+        text: `🏓 *Pong!* DC MINI BOT 0.0 latency: *${Date.now() - start}ms*`
       });
     } else if (cmd === "owner") {
-      await sock.sendMessage(from, {
+      await sendTracked(sock, from, {
         text:
-          "👑 *Bot:* DC MINI BOT 0.0\n" +
-          "🙋 *Owner:* DC DILA\n" +
-          "📞 *Developer:* +94 76 552 9447\n" +
+          "👑 *Owner:* DC DILA\n" +
+          "🛠 *Developer:* +94 76 552 9447\n" +
+          "🤖 *Bot:* DC MINI BOT 0.0\n" +
           `👥 *Group:* ${GROUP_LINK}`
       });
     } else if (cmd === "group") {
-      await sock.sendMessage(from, {
-        text: `👥 *DC MINI BOT Official Group:*\n${GROUP_LINK}`
+      await sendTracked(sock, from, {
+        text: `👥 *DC MINI BOT 0.0 Community Group:*\n${GROUP_LINK}`
       });
     } else if (cmd === "score") {
       const scoreOut = await fetchCricketScoreText(argText);
-      await sock.sendMessage(from, { text: scoreOut });
+      await sendTracked(sock, from, { text: scoreOut });
     } else if (cmd === "ship") {
       const ctx = msg?.message?.extendedTextMessage?.contextInfo;
       const mentioned = ctx?.mentionedJid || [];
-      const senderJid = msg.key?.participant || from;
+      const senderJid = msg.key?.participant || sock.user?.id || from;
       const jid1 = mentioned[0] || senderJid;
       const jid2 = mentioned[1] || ctx?.participant || (mentioned[0] ? senderJid : null);
 
       if (!jid2 || jid1 === jid2) {
-        await sock.sendMessage(from, {
-          text: "💘 Mention two people to ship!\nExample: *.ship @user1 @user2*"
+        await sendTracked(sock, from, {
+          text: "🌸 Tag two members to ship!\nExample: *.ship @user1 @user2*"
         });
         return;
       }
@@ -420,16 +510,15 @@ async function startBotSession(phoneNumber, requestPairing = false) {
       const pct = computeShipPercent(jid1, jid2);
       const u1 = `@${jid1.split("@")[0]}`;
       const u2 = `@${jid2.split("@")[0]}`;
-      const bar = buildLoveBar(pct);
-      const note = getShipCaption(pct, u1, u2);
-
-      await sock.sendMessage(from, {
+      await sendTracked(sock, from, {
         text:
-          `💘 *SHIP METER — DC MINI BOT 0.0*\n\n` +
-          `💞 ${u1}  ➕  ${u2}\n` +
-          `📊 *Compatibility:* *${pct}%*\n` +
-          `${bar}\n\n` +
-          `${note}`,
+          "┏━━━━━━━━━━━━━━━━━━━━━━┓\n" +
+          "┃    🌸 *SHIP METER*     ┃\n" +
+          "┗━━━━━━━━━━━━━━━━━━━━━━┛\n" +
+          `💞 ${u1}  ✖️  ${u2}\n` +
+          `📊 *Match:* *${pct}%*\n` +
+          `${buildLoveBar(pct)}\n` +
+          `✨ *DC MINI BOT 0.0*`,
         mentions: [jid1, jid2]
       });
     } else if (cmd === "pp") {
@@ -441,113 +530,108 @@ async function startBotSession(phoneNumber, requestPairing = false) {
         } catch (_) {}
 
         if (!ppUrl) {
-          await sock.sendMessage(from, {
-            text: `🖼️ Profile photo not found or private for *${targetJid.split("@")[0]}*.`
+          await sendTracked(sock, from, {
+            text: `🖼️ Profile photo not available or private for *${targetJid.split("@")[0]}*.`
           });
           return;
         }
-
-        await sock.sendMessage(from, {
+        await sendTracked(sock, from, {
           image: { url: ppUrl },
-          caption:
-            `🖼️ *WhatsApp Profile Photo (.pp)*\n` +
-            `👤 *Target:* @${targetJid.split("@")[0]}\n` +
-            `✨ *DC MINI BOT 0.0*`,
+          caption: `🖼️ *Profile Photo (.pp)* — @${targetJid.split("@")[0]}`,
           mentions: targetJid.endsWith("@s.whatsapp.net") ? [targetJid] : []
         });
       } catch (e) {
-        await sock.sendMessage(from, {
-          text: `❌ Could not fetch profile photo: ${e.message || "Error"}`
-        });
+        await sendTracked(sock, from, { text: `❌ Error fetching DP: ${e.message}` });
       }
     } else if (cmd === "vv") {
       try {
         const media = await extractQuotedViewOnce(msg);
         if (!media) {
-          await sock.sendMessage(from, {
-            text: "⚠️ Reply to a *View-Once* photo, video, or voice/audio message with *.vv*"
+          await sendTracked(sock, from, {
+            text: "⚠️ Reply to a *View-Once* photo, video, or audio with *.vv*"
           });
           return;
         }
         if (media.type === "image") {
-          await sock.sendMessage(from, {
-            image: media.buffer,
-            caption: `🔓 *View-Once Unlocked (.vv)*\n${media.caption}`
-          });
+          await sendTracked(sock, from, { image: media.buffer, caption: `🔓 *Unlocked (.vv)*\n${media.caption}` });
         } else if (media.type === "video") {
-          await sock.sendMessage(from, {
-            video: media.buffer,
-            caption: `🔓 *View-Once Unlocked (.vv)*\n${media.caption}`
-          });
+          await sendTracked(sock, from, { video: media.buffer, caption: `🔓 *Unlocked (.vv)*\n${media.caption}` });
         } else if (media.type === "audio") {
-          await sock.sendMessage(from, {
-            audio: media.buffer,
-            mimetype: media.mimetype,
-            ptt: media.ptt
-          });
+          await sendTracked(sock, from, { audio: media.buffer, mimetype: media.mimetype, ptt: media.ptt });
         }
       } catch (e) {
-        await sock.sendMessage(from, {
-          text: `❌ Could not unlock View-Once media: ${e.message || "Error"}`
-        });
+        await sendTracked(sock, from, { text: `❌ Unlock failed: ${e.message}` });
       }
     } else if (cmd === "film") {
       if (!argText) {
-        await sock.sendMessage(from, {
-          text: "🎬 Usage: *.film <movie name>*\nExample: *.film Avatar*"
-        });
+        await sendTracked(sock, from, { text: "🎬 Usage: *.film <movie title>*" });
         return;
       }
-      await sock.sendMessage(from, { text: `🎬 Searching film details for *${argText}*...` });
       const info = await fetchFilmInfo(argText);
       const caption =
         `🎬 *${info.title}* (${info.year})\n` +
         `🎭 *Genre:* ${info.genre} | ⏱ *Runtime:* ${info.runtime}\n` +
         `⭐ *Rating:* ${info.imdbRating} | 🔞 *Rated:* ${info.rated}\n\n` +
-        `📝 *Plot:* ${info.plot}\n\n` +
-        `✨ *DC MINI BOT 0.0*`;
-
+        `📝 *Plot:* ${info.plot}`;
       if (info.poster) {
-        await sock.sendMessage(from, {
-          image: { url: info.poster },
-          caption
-        });
+        await sendTracked(sock, from, { image: { url: info.poster }, caption });
       } else {
-        await sock.sendMessage(from, { text: caption });
+        await sendTracked(sock, from, { text: caption });
+      }
+    } else if (cmd === "ytmp4" || cmd === "song") {
+      if (!argText) {
+        await sendTracked(sock, from, { text: `📥 Usage: *.${cmd} <title or link>*` });
+        return;
+      }
+      const apiRes = await callDownloadApi(cmd, argText);
+      if (apiRes?.previewUrl && cmd === "song") {
+        await sendTracked(sock, from, {
+          audio: { url: apiRes.previewUrl },
+          mimetype: "audio/mpeg"
+        });
+        await sendTracked(sock, from, {
+          text: `🎵 *${apiRes.title || argText}* — ${apiRes.artist || "DC MINI BOT 0.0"}`
+        });
+      } else if (apiRes?.url || apiRes?.downloadUrl) {
+        const mediaUrl = apiRes.url || apiRes.downloadUrl;
+        if (cmd === "ytmp4") {
+          await sendTracked(sock, from, { video: { url: mediaUrl }, caption: `🎥 *${apiRes.title || argText}*` });
+        } else {
+          await sendTracked(sock, from, { audio: { url: mediaUrl }, mimetype: "audio/mpeg" });
+        }
+      } else {
+        await sendTracked(sock, from, {
+          text:
+            `📥 *${cmd.toUpperCase()} Download API*\n` +
+            `🔎 *Query:* ${argText}\n` +
+            `ℹ️ Set \`DOWNLOAD_API_URL\` in Railway env vars for direct media links.`
+        });
       }
     } else if (cmd === "tagall") {
       if (!from.endsWith("@g.us")) {
-        await sock.sendMessage(from, { text: "⚠️ *.tagall* works only inside groups." });
+        await sendTracked(sock, from, { text: "⚠️ *.tagall* works only inside groups." });
         return;
       }
       const meta = await sock.groupMetadata(from);
-      const participants = meta?.participants || [];
-      const mentions = participants.map((p) => p.id);
+      const mentions = (meta?.participants || []).map((p) => p.id);
       const body =
         `📣 *TAG ALL — DC MINI BOT 0.0*\n` +
-        (argText ? `💬 *Note:* ${argText}\n\n` : "\n") +
+        (argText ? `💬 ${argText}\n\n` : "\n") +
         mentions.map((jid) => `• @${jid.split("@")[0]}`).join("\n");
-      await sock.sendMessage(from, { text: body, mentions });
+      await sendTracked(sock, from, { text: body, mentions });
     } else if (cmd === "kick") {
       if (!from.endsWith("@g.us")) {
-        await sock.sendMessage(from, { text: "⚠️ *.kick* works only inside groups." });
+        await sendTracked(sock, from, { text: "⚠️ *.kick* works only inside groups." });
         return;
       }
       const ctx = msg?.message?.extendedTextMessage?.contextInfo;
       const target = ctx?.mentionedJid?.[0] || ctx?.participant;
       if (!target) {
-        await sock.sendMessage(from, { text: "⚠️ Mention or reply to a user to kick. Example: *.kick @user*" });
+        await sendTracked(sock, from, { text: "⚠️ Reply or tag a member to kick." });
         return;
       }
       await sock.groupParticipantsUpdate(from, [target], "remove");
-      await sock.sendMessage(from, {
-        text: `👢 Removed @${target.split("@")[0]}`,
-        mentions: [target]
-      });
-    } else if (cmd === "ytmp4") {
-      await sock.sendMessage(from, {
-        text: `🎥 *YTMP4* request received${argText ? ` for: *${argText}*` : ""}.\n*DC MINI BOT 0.0*`
-      });
+      await sendTracked(sock, from, { text: `👢 Removed @${target.split("@")[0]}`, mentions: [target] });
     }
   });
 
@@ -605,16 +689,6 @@ app.post("/api/pair", async (req, res) => {
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message || "Pairing failed" });
   }
-});
-
-app.get("/api/sessions", (_req, res) => {
-  const list = Array.from(activeSessions.values()).map((s) => ({
-    phone: s.phone,
-    status: s.status,
-    pairingCode: s.pairingCode,
-    updatedAt: s.updatedAt
-  }));
-  res.json({ ok: true, sessions: list });
 });
 
 app.listen(PORT, "0.0.0.0", () => {
