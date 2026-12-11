@@ -5,16 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#ec4899" />
   <link rel="manifest" href="/manifest.json" />
-  <title>DC MINI BOT 0.0 — Blossom Software Studio</title>
+  <title>DC MINI BOT 0.0 — Cyber Dilishan (D. C. Dilah)</title>
   <style>
     :root {
       --bg: #090510;
-      --card: rgba(24, 14, 38, 0.74);
+      --card: rgba(24, 14, 38, 0.76);
       --card-2: rgba(36, 18, 54, 0.92);
       --border: rgba(244, 114, 182, 0.28);
       --text: #fdf2f8;
       --muted: #d8b4fe;
       --rose: #f472b6;
+      --hack-bg: #040b08;
+      --hack-border: rgba(34, 197, 94, 0.45);
+      --hack-green: #4ade80;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
@@ -139,7 +142,7 @@
       background: linear-gradient(180deg, rgba(9,5,16,0.12) 0%, rgba(9,5,16,0.88) 100%);
     }
 
-    .profile-row {
+    .top-bar {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
@@ -168,7 +171,7 @@
       align-items: center;
       justify-content: center;
       gap: 7px;
-      padding: 10px 14px;
+      padding: 11px 15px;
       border-radius: 14px;
       border: 1px solid rgba(255,255,255,0.16);
       background: rgba(255,255,255,0.08);
@@ -180,8 +183,9 @@
       transition: transform 0.2s ease, box-shadow 0.2s ease;
     }
     .btn:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(244,114,182,0.28); }
+    .btn-wa { background: linear-gradient(135deg, #16a34a, #059669); border: none; }
+    .btn-tg { background: linear-gradient(135deg, #0284c7, #2563eb); border: none; }
     .btn-rose { background: linear-gradient(135deg, #db2777, #9333ea); border: none; }
-    .btn-emerald { background: linear-gradient(135deg, #059669, #0d9488); border: none; }
 
     .grid-2 {
       display: grid;
@@ -232,6 +236,7 @@
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(275px, 1fr));
       gap: 18px;
+      margin-bottom: 24px;
     }
     .cat-card {
       padding: 18px;
@@ -258,6 +263,108 @@
     .cmd-name { font-weight: 800; color: #f5d0fe; font-size: 0.9rem; }
     .cmd-desc { color: var(--muted); font-size: 0.8rem; margin-top: 2px; }
 
+    /* Hacking Style Dark Cyber Team Card */
+    .cyber-hack-card {
+      padding: 22px;
+      border-radius: 22px;
+      background: linear-gradient(145deg, rgba(4, 15, 10, 0.94), rgba(6, 24, 16, 0.92));
+      border: 1px solid var(--hack-border);
+      box-shadow: 0 0 32px rgba(34, 197, 94, 0.16), inset 0 0 24px rgba(16, 185, 129, 0.08);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      margin-bottom: 20px;
+      position: relative;
+      overflow: hidden;
+    }
+    .cyber-hack-card::before {
+      content: "ROOT@DARK-CYBER:~# ./team --status";
+      display: block;
+      font-size: 0.78rem;
+      color: #86efac;
+      letter-spacing: 0.5px;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px dashed rgba(74, 222, 128, 0.3);
+    }
+    .cyber-flex {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 16px;
+    }
+    .team-logo {
+      width: 78px;
+      height: 78px;
+      border-radius: 16px;
+      object-fit: cover;
+      border: 2px solid var(--hack-green);
+      box-shadow: 0 0 20px rgba(74, 222, 128, 0.35);
+      background: #020805;
+    }
+    .cyber-heading {
+      font-size: 1.45rem;
+      font-weight: 900;
+      letter-spacing: 2px;
+      color: var(--hack-green);
+      text-shadow: 0 0 14px rgba(74, 222, 128, 0.45);
+    }
+    .cyber-lines {
+      margin-top: 6px;
+      font-size: 0.85rem;
+      color: #bbf7d0;
+      line-height: 1.5;
+    }
+
+    /* Owner & Developer Card */
+    .owner-card {
+      padding: 22px;
+      border-radius: 22px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(16px);
+      margin-bottom: 20px;
+    }
+    .owner-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 14px;
+    }
+    .owner-pic {
+      width: 84px;
+      height: 84px;
+      border-radius: 20px;
+      object-fit: cover;
+      border: 2px solid var(--rose);
+      box-shadow: 0 0 24px rgba(244, 114, 182, 0.4);
+      background: #1a0d2b;
+    }
+    .owner-bio {
+      color: var(--muted);
+      font-size: 0.9rem;
+      line-height: 1.55;
+      margin-bottom: 14px;
+    }
+
+    .support-box {
+      padding: 20px;
+      border-radius: 22px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(16px);
+    }
+    .support-title {
+      font-size: 1.1rem;
+      font-weight: 800;
+      margin-bottom: 12px;
+      color: #fbcfe8;
+    }
+    .support-btns {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
     footer { margin-top: 34px; text-align: center; color: var(--muted); font-size: 0.84rem; }
   </style>
 </head>
@@ -267,7 +374,7 @@
   <div id="splash">
     <img class="splash-avatar" src="/menu.png" alt="DC MINI BOT 0.0" />
     <div style="margin-top:14px;font-size:1.45rem;font-weight:900;color:#fbcfe8;">DC MINI BOT 0.0</div>
-    <div style="margin-top:4px;color:#d8b4fe;font-size:0.86rem;">Owner: DC DILA • Dev: +94 76 552 9447</div>
+    <div style="margin-top:4px;color:#d8b4fe;font-size:0.86rem;">Cyber Dilishan (D. C. Dilah) • +94 76 552 9447</div>
   </div>
 
   <div id="loginGate">
@@ -276,13 +383,13 @@
         <img src="/menu.png" alt="Logo" style="width:44px;height:44px;border-radius:50%;object-fit:cover;border:2px solid #f472b6;" />
         <div>
           <h2 style="font-size:1.25rem;">DC MINI BOT 0.0 Login</h2>
-          <div style="font-size:0.78rem;color:#d8b4fe;">Owner: DC DILA • +94 76 552 9447</div>
+          <div style="font-size:0.78rem;color:#d8b4fe;">Cyber Dilishan (D. C. Dilah)</div>
         </div>
       </div>
       <input id="uInput" type="text" placeholder="Operator name or email" required />
       <input id="pInput" type="password" placeholder="Access key" required />
       <div class="btn-group" style="margin-top:14px;">
-        <button class="btn btn-rose" style="flex:1;" type="submit">🌸 Enter Software</button>
+        <button class="btn btn-rose" style="flex:1;" type="submit">🌸 Enter Hub</button>
         <button class="btn" type="button" onclick="quickLogin()">⚡ Quick Access</button>
       </div>
     </form>
@@ -292,32 +399,30 @@
     <section class="banner-stage">
       <div class="banner-track"></div>
       <div class="banner-overlay">
-        <div style="font-size:0.78rem;font-weight:700;color:#fbcfe8;">🌸 BLOSSOM SOFTWARE EDITION • LIVE</div>
+        <div style="font-size:0.78rem;font-weight:700;color:#fbcfe8;">🌸 BLOSSOM EDITION • LIVE</div>
         <div style="font-size:1.6rem;font-weight:900;margin-top:2px;">DC MINI BOT 0.0</div>
-        <div style="font-size:0.86rem;color:#f5d0fe;">Owner: <strong>DC DILA</strong> • Dev: <strong>+94 76 552 9447</strong></div>
+        <div style="font-size:0.86rem;color:#f5d0fe;">Owner &amp; Dev: <strong>Cyber Dilishan (D. C. Dilah)</strong> • <strong>+94 76 552 9447</strong></div>
       </div>
     </section>
 
-    <header class="profile-row">
+    <header class="top-bar">
       <div class="profile-left">
         <img class="profile-pic" src="/menu.png" alt="Bot Profile" />
         <div>
-          <div style="font-weight:800;font-size:1.05rem;">DC MINI BOT 0.0 Software Hub</div>
-          <div style="font-size:0.84rem;color:#d8b4fe;">Works on your own WhatsApp + Inbox • PWA & APK Ready</div>
+          <div style="font-weight:800;font-size:1.05rem;">DC MINI BOT 0.0</div>
+          <div style="font-size:0.84rem;color:#d8b4fe;">Cyber Dilishan (D. C. Dilah)</div>
         </div>
       </div>
       <div class="btn-group">
-        <button class="btn btn-emerald" onclick="installSoftware()">📲 Install Software</button>
-        <a class="btn" href="/dc-mini-bot.apk" download="dc-mini-bot.apk">⬇ Download APK</a>
-        <a class="btn btn-rose" href="https://chat.whatsapp.com/Jk1R7GckPptJ0gbcjx6NPf?s=cl&p=a&iam=2" target="_blank" rel="noopener">👥 WhatsApp Group</a>
-        <button class="btn" onclick="logoutHub()">Logout</button>
+        <a class="btn btn-wa" href="https://chat.whatsapp.com/Jk1R7GckPptJ0gbcjx6NPf?s=cl&p=a&iam=2" target="_blank" rel="noopener">👥 WhatsApp Group</a>
+        <a class="btn btn-tg" href="https://t.me/Dc_sell_store" target="_blank" rel="noopener">📣 Telegram Channel</a>
       </div>
     </header>
 
     <section class="grid-2">
       <div class="panel">
         <h2 style="font-size:1.08rem;">🔗 Activate Bot / Pairing Code</h2>
-        <p style="font-size:0.84rem;color:#d8b4fe;margin-top:4px;">Enter number with country code (e.g. 94765529447) or send <code>.pair 947xxxxxxxx</code> in WhatsApp.</p>
+        <p style="font-size:0.84rem;color:#d8b4fe;margin-top:4px;">Enter WhatsApp number with country code (e.g. 94765529447) or send <code>.pair 947xxxxxxxx</code> in WhatsApp.</p>
         <div style="display:flex;gap:10px;align-items:center;">
           <input id="phoneField" type="tel" placeholder="94765529447" />
           <button class="btn btn-rose" style="margin-top:8px;" id="pairActionBtn" onclick="pairNumber()">Activate</button>
@@ -331,7 +436,7 @@
         <h2 style="font-size:1.08rem;">📜 Menu Card Preview (menu.png)</h2>
         <img class="menu-preview-img" src="/menu.png" alt="Menu Preview" />
         <div style="font-size:0.84rem;color:#fbcfe8;">
-          Sending <strong>.menu</strong> on WhatsApp (even from your own linked account) sends <strong>menu.png</strong> with categorized commands, <strong>.score</strong>, <strong>.ship</strong>, <strong>.pp</strong>, <strong>.vv</strong>, <strong>.film</strong> & download tools.
+          Type <strong>.menu</strong> on WhatsApp to receive the categorized command card with <strong>menu.png</strong>.
         </div>
       </div>
     </section>
@@ -339,24 +444,66 @@
     <h2 style="font-size:1.18rem;margin-bottom:14px;">🌸 Categorized Commands</h2>
     <section class="cat-grid" id="categoriesContainer"></section>
 
+    <!-- Hacking Style Dark Cyber Team Section -->
+    <section class="cyber-hack-card">
+      <div class="cyber-flex">
+        <img class="team-logo" src="/team.png" alt="Dark Cyber Logo" onerror="this.src='/menu.png'" />
+        <div>
+          <div class="cyber-heading">DARK CYBER</div>
+          <div class="cyber-lines">
+            &gt; [SYSTEM] Elite Hacking &amp; Security Collective<br/>
+            &gt; [LEADER] Cyber Dilishan (D. C. Dilah)<br/>
+            &gt; [STATUS] ACTIVE // ENCRYPTED OPERATIONS
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Owner & Developer Card -->
+    <section class="owner-card">
+      <div class="owner-head">
+        <img class="owner-pic" src="/owner.png" alt="Cyber Dilishan (D. C. Dilah)" onerror="this.src='/menu.png'" />
+        <div>
+          <div style="font-size:0.76rem;font-weight:800;color:#f9a8d4;letter-spacing:1px;">OWNER &amp; DEVELOPER</div>
+          <h2 style="font-size:1.3rem;margin-top:2px;">Cyber Dilishan (D. C. Dilah)</h2>
+          <div style="font-size:0.88rem;color:#fbcfe8;margin-top:3px;">WhatsApp: <strong>+94 76 552 9447</strong></div>
+        </div>
+      </div>
+      <p class="owner-bio">
+        Software &amp; web developer, Ethical Hacking Engineer, and the founder/leader of the Dark Cyber team — building automation tools, web platforms, and security-focused solutions.
+      </p>
+      <div class="btn-group">
+        <a class="btn btn-wa" href="https://wa.me/94765529447" target="_blank" rel="noopener">💬 WhatsApp (+94 76 552 9447)</a>
+        <a class="btn btn-tg" href="https://t.me/Dc_sell_store" target="_blank" rel="noopener">📣 Telegram Channel</a>
+      </div>
+    </section>
+
+    <!-- Contact Support (3 Direct Buttons) -->
+    <section class="support-box">
+      <div class="support-title">🛠 Contact Support</div>
+      <div class="support-btns">
+        <a class="btn btn-wa" href="https://wa.me/94765529447" target="_blank" rel="noopener">📞 WhatsApp: +94 76 552 9447</a>
+        <a class="btn btn-rose" href="https://chat.whatsapp.com/Jk1R7GckPptJ0gbcjx6NPf?s=cl&p=a&iam=2" target="_blank" rel="noopener">👥 WhatsApp Group</a>
+        <a class="btn btn-tg" href="https://t.me/Dc_sell_store" target="_blank" rel="noopener">📣 Telegram Channel</a>
+      </div>
+    </section>
+
     <footer>
-      DC MINI BOT 0.0 • Owner: DC DILA • Dev: +94 76 552 9447 •
-      <a style="color:#f9a8d4;" href="https://chat.whatsapp.com/Jk1R7GckPptJ0gbcjx6NPf?s=cl&p=a&iam=2" target="_blank" rel="noopener">Join Group</a>
+      DC MINI BOT 0.0 • Cyber Dilishan (D. C. Dilah) • +94 76 552 9447
     </footer>
   </div>
 
   <script>
     const API_BASE = "https://dc-mini-bot-production-f248c583.up.railway.app";
-    let deferredInstall = null;
 
     const CATEGORIES = [
       {
         category: "Main & Info",
         items: [
           { cmd: "menu", desc: "Show full menu card with menu.png" },
-          { cmd: "alive", desc: "Check DC MINI BOT 0.0 status" },
+          { cmd: "alive", desc: "Check DC MINI BOT 0.0 live status" },
           { cmd: "ping", desc: "Check bot response latency" },
-          { cmd: "owner", desc: "Owner DC DILA & developer contact" },
+          { cmd: "owner", desc: "Owner Cyber Dilishan (D. C. Dilah) details" },
           { cmd: "group", desc: "Official WhatsApp community group" },
           { cmd: "pair", desc: "Activate bot with number (.pair 947xxxxxxxx)" }
         ]
@@ -421,21 +568,6 @@
       renderCats();
     });
 
-    window.addEventListener("beforeinstallprompt", (e) => {
-      e.preventDefault();
-      deferredInstall = e;
-    });
-
-    async function installSoftware() {
-      if (deferredInstall) {
-        deferredInstall.prompt();
-        await deferredInstall.userChoice;
-        deferredInstall = null;
-      } else {
-        alert("Open Chrome menu (⋮) → 'Install app' or 'Add to Home screen' to install DC MINI BOT 0.0 as an app, or use Download APK.");
-      }
-    }
-
     function loginSubmit(e) {
       e.preventDefault();
       localStorage.setItem("dc_bot_logged", "1");
@@ -444,10 +576,6 @@
     function quickLogin() {
       localStorage.setItem("dc_bot_logged", "1");
       document.getElementById("loginGate")?.classList.add("unlocked");
-    }
-    function logoutHub() {
-      localStorage.removeItem("dc_bot_logged");
-      document.getElementById("loginGate")?.classList.remove("unlocked");
     }
 
     function renderCats() {
@@ -474,7 +602,7 @@
         return;
       }
       btn.disabled = true;
-      box.innerHTML = `<span style="color:#f9a8d4;">Activating & requesting code...</span>`;
+      box.innerHTML = `<span style="color:#f9a8d4;">Activating &amp; requesting code...</span>`;
       try {
         const res = await fetch(`${API_BASE}/api/pair`, {
           method: "POST",
