@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
-  <title>DC MINI BOT 0.0 — Premium Console</title>
+  <title>DC MINI BOT 0.0 — Animated Cyber Console</title>
   <link rel="manifest" href="/manifest.json" />
   <meta name="theme-color" content="#070611" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -11,10 +11,10 @@
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Orbitron:wght@600;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #070611;
-      --surface: rgba(18, 15, 38, 0.88);
-      --surface-2: rgba(28, 22, 56, 0.92);
-      --border: rgba(244, 114, 182, 0.28);
+      --bg: #060510;
+      --surface: rgba(17, 14, 36, 0.84);
+      --surface-2: rgba(26, 21, 54, 0.9);
+      --border: rgba(244, 114, 182, 0.3);
       --pink: #f472b6;
       --cyan: #22d3ee;
       --violet: #a855f7;
@@ -27,22 +27,71 @@
       min-height: 100vh;
       font-family: "Rajdhani", sans-serif;
       color: var(--text);
-      background:
-        radial-gradient(circle at 12% 8%, rgba(244, 114, 182, 0.2), transparent 42%),
-        radial-gradient(circle at 88% 12%, rgba(34, 211, 238, 0.16), transparent 45%),
-        radial-gradient(circle at 50% 92%, rgba(168, 85, 247, 0.18), transparent 48%),
-        var(--bg);
+      background: var(--bg);
       padding: 12px 12px 54px;
+      position: relative;
+      overflow-x: hidden;
     }
-    .app { max-width: 980px; margin: 0 auto; }
+
+    /* Animated Background Layer */
+    .bg-anim {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 20%, #150e2b 0%, #060510 72%);
+    }
+    .bg-grid {
+      position: absolute;
+      inset: -120px;
+      background-image:
+        linear-gradient(rgba(34, 211, 238, 0.06) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(244, 114, 182, 0.06) 1px, transparent 1px);
+      background-size: 42px 42px;
+      animation: gridDrift 18s linear infinite;
+    }
+    @keyframes gridDrift {
+      0% { transform: translate(0, 0); }
+      100% { transform: translate(42px, 42px); }
+    }
+    .orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(55px);
+      opacity: 0.42;
+      animation: orbFloat 11s ease-in-out infinite alternate;
+    }
+    .orb-1 {
+      width: 240px; height: 240px;
+      background: #ec4899;
+      top: -40px; left: -50px;
+    }
+    .orb-2 {
+      width: 260px; height: 260px;
+      background: #22d3ee;
+      top: 28%; right: -70px;
+      animation-delay: -4s;
+    }
+    .orb-3 {
+      width: 280px; height: 280px;
+      background: #8b5cf6;
+      bottom: -60px; left: 20%;
+      animation-delay: -7s;
+    }
+    @keyframes orbFloat {
+      0% { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(26px, -24px) scale(1.12); }
+    }
+
+    .app { max-width: 980px; margin: 0 auto; position: relative; z-index: 1; }
 
     /* Banner & Hero */
     .hero-card {
-      background: linear-gradient(160deg, rgba(25, 19, 52, 0.96), rgba(12, 9, 25, 0.96));
+      background: linear-gradient(160deg, rgba(25, 19, 52, 0.92), rgba(12, 9, 25, 0.94));
       border: 1px solid var(--border);
       border-radius: 22px;
       overflow: hidden;
-      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45), 0 0 28px rgba(244, 114, 182, 0.14);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.48), 0 0 28px rgba(244, 114, 182, 0.16);
       margin-bottom: 14px;
     }
     .banner-box {
@@ -63,12 +112,10 @@
     .banner-overlay {
       position: absolute;
       inset: 0;
-      background: linear-gradient(180deg, rgba(7, 6, 17, 0.12) 0%, rgba(7, 6, 17, 0.82) 100%);
+      background: linear-gradient(180deg, rgba(7, 6, 17, 0.12) 0%, rgba(7, 6, 17, 0.84) 100%);
       pointer-events: none;
     }
-    .hero-body {
-      padding: 14px 16px 18px;
-    }
+    .hero-body { padding: 14px 16px 18px; }
     .status-pill {
       display: inline-flex;
       align-items: center;
@@ -92,14 +139,21 @@
       -webkit-text-fill-color: transparent;
       line-height: 1.15;
     }
-    .subtitle {
-      color: var(--muted);
-      font-size: 0.98rem;
-      margin-top: 6px;
-      line-height: 1.35;
+    .subtitle { color: var(--muted); font-size: 0.98rem; margin-top: 6px; line-height: 1.35; }
+    .ch-badge-link {
+      display: inline-block;
+      margin-top: 10px;
+      text-decoration: none;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.76rem;
+      color: #fde047;
+      background: rgba(250, 204, 21, 0.1);
+      border: 1px solid rgba(250, 204, 21, 0.35);
+      padding: 6px 12px;
+      border-radius: 10px;
     }
 
-    /* Mobile-friendly Tabs */
+    /* Mobile Tabs */
     .tabs {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -108,7 +162,7 @@
       position: sticky;
       top: 8px;
       z-index: 20;
-      background: rgba(7, 6, 17, 0.78);
+      background: rgba(7, 6, 17, 0.8);
       backdrop-filter: blur(12px);
       padding: 6px;
       border-radius: 16px;
@@ -138,13 +192,13 @@
     .panel.active { display: block; animation: rise 0.22s ease; }
     @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 
-    /* Menu Preview Card */
     .menu-showcase {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 18px;
       padding: 12px;
       margin-bottom: 14px;
+      backdrop-filter: blur(10px);
     }
     .menu-showcase-head {
       display: flex;
@@ -163,12 +217,7 @@
       background: #0c091c;
       cursor: zoom-in;
     }
-    .menu-img-wrap img {
-      width: 100%;
-      max-height: 290px;
-      object-fit: cover;
-      display: block;
-    }
+    .menu-img-wrap img { width: 100%; max-height: 290px; object-fit: cover; display: block; }
 
     .search-input {
       width: 100%;
@@ -194,6 +243,7 @@
       border: 1px solid var(--border);
       border-radius: 18px;
       padding: 14px;
+      backdrop-filter: blur(10px);
       box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
       transition: transform 0.2s ease, border-color 0.2s ease;
     }
@@ -220,26 +270,16 @@
       margin-bottom: 6px;
     }
     .cmd-row:last-child { margin-bottom: 0; }
-    .cmd-name {
-      font-family: "JetBrains Mono", monospace;
-      font-size: 0.78rem;
-      font-weight: 700;
-      color: var(--cyan);
-      white-space: nowrap;
-    }
-    .cmd-desc {
-      font-size: 0.88rem;
-      color: #cbd5e1;
-      text-align: right;
-    }
+    .cmd-name { font-family: "JetBrains Mono", monospace; font-size: 0.78rem; font-weight: 700; color: var(--cyan); white-space: nowrap; }
+    .cmd-desc { font-size: 0.88rem; color: #cbd5e1; text-align: right; }
 
-    /* Pairing & Support */
     .box-card {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 18px;
       padding: 16px;
       max-width: 600px;
+      backdrop-filter: blur(10px);
     }
     .btn {
       font-family: "Orbitron", sans-serif;
@@ -251,23 +291,9 @@
       cursor: pointer;
       transition: 0.2s ease;
     }
-    .btn-grad {
-      background: linear-gradient(90deg, #ec4899, #a855f7);
-      color: #fff;
-      box-shadow: 0 0 18px rgba(236, 72, 153, 0.35);
-    }
-    .btn-copy {
-      background: rgba(34, 211, 238, 0.16);
-      color: var(--cyan);
-      border: 1px solid rgba(34, 211, 238, 0.4);
-    }
-    .code-display {
-      font-family: "JetBrains Mono", monospace;
-      font-size: 1.5rem;
-      letter-spacing: 0.14em;
-      color: var(--emerald);
-      margin: 12px 0;
-    }
+    .btn-grad { background: linear-gradient(90deg, #ec4899, #a855f7); color: #fff; box-shadow: 0 0 18px rgba(236, 72, 153, 0.35); }
+    .btn-copy { background: rgba(34, 211, 238, 0.16); color: var(--cyan); border: 1px solid rgba(34, 211, 238, 0.4); }
+    .code-display { font-family: "JetBrains Mono", monospace; font-size: 1.5rem; letter-spacing: 0.14em; color: var(--emerald); margin: 12px 0; }
     .support-list { display: grid; gap: 10px; margin-top: 12px; }
     .support-link {
       display: flex;
@@ -285,49 +311,28 @@
     }
     .support-link:hover { border-color: var(--cyan); transform: translateX(3px); }
 
-    /* Owner & Team DPs */
-    .profiles-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(275px, 1fr));
-      gap: 14px;
-    }
+    .profiles-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(275px, 1fr)); gap: 14px; }
     .profile-card {
-      background: linear-gradient(155deg, rgba(28, 22, 58, 0.96), rgba(13, 10, 27, 0.96));
+      background: linear-gradient(155deg, rgba(28, 22, 58, 0.94), rgba(13, 10, 27, 0.95));
       border: 1px solid rgba(34, 211, 238, 0.32);
       border-radius: 20px;
       padding: 18px;
       text-align: center;
+      backdrop-filter: blur(10px);
     }
     .dp-ring {
-      width: 108px;
-      height: 108px;
+      width: 108px; height: 108px;
       margin: 0 auto 12px;
       border-radius: 50%;
       padding: 3px;
       background: linear-gradient(135deg, var(--pink), var(--cyan), var(--violet));
       box-shadow: 0 0 24px rgba(244, 114, 182, 0.3);
+      cursor: zoom-in;
     }
-    .dp-ring img {
-      width: 100%;
-      height: 100%;
-      border-radius: 50%;
-      object-fit: cover;
-      background: #120f26;
-      display: block;
-    }
-    .role-tag {
-      font-family: "JetBrains Mono", monospace;
-      font-size: 0.74rem;
-      color: var(--cyan);
-      margin: 5px 0 10px;
-    }
-    .bio-text {
-      color: #cbd5e1;
-      font-size: 0.96rem;
-      line-height: 1.45;
-    }
+    .dp-ring img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; background: #120f26; display: block; }
+    .role-tag { font-family: "JetBrains Mono", monospace; font-size: 0.74rem; color: var(--cyan); margin: 5px 0 10px; }
+    .bio-text { color: #cbd5e1; font-size: 0.96rem; line-height: 1.45; }
 
-    /* Lightbox */
     .modal {
       display: none;
       position: fixed;
@@ -339,15 +344,17 @@
       padding: 16px;
     }
     .modal.open { display: flex; }
-    .modal img {
-      max-width: 100%;
-      max-height: 86vh;
-      border-radius: 16px;
-      border: 1px solid var(--pink);
-    }
+    .modal img { max-width: 100%; max-height: 86vh; border-radius: 16px; border: 1px solid var(--pink); }
   </style>
 </head>
 <body>
+  <div class="bg-anim" aria-hidden="true">
+    <div class="bg-grid"></div>
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+
   <div class="app">
     <header class="hero-card">
       <div class="banner-box">
@@ -355,9 +362,12 @@
         <div class="banner-overlay"></div>
       </div>
       <div class="hero-body">
-        <div class="status-pill">● DC MINI BOT 0.0 • MOBILE CONSOLE</div>
+        <div class="status-pill">● DC MINI BOT 0.0 • AUTO VIEW &amp; REACT ACTIVE</div>
         <h1 class="title">DC MINI BOT 0.0</h1>
-        <p class="subtitle">Multi-Platform Downloader • Fun &amp; Guard Toggles • Channel &amp; Poll Tools • Live Pairing</p>
+        <p class="subtitle">Multi-Platform Downloader • Fun &amp; Anti-Link Guard • Channel &amp; Winner Cards</p>
+        <a class="ch-badge-link" href="https://whatsapp.com/channel/0029Vb9BAcI23n3Xew9aur1i" target="_blank" rel="noopener">
+          𓆩♛𓆪 𝘿𝘾 𝗗𝗜𝗟𝗔𝗛𓆩♛𓆪 Channel ↗
+        </a>
       </div>
     </header>
 
@@ -379,7 +389,7 @@
         </div>
       </div>
 
-      <input id="searchBox" class="search-input" type="text" placeholder="Search command (fb, ig, tt, yt, joke, autoview, antilink)..." oninput="renderCards()" />
+      <input id="searchBox" class="search-input" type="text" placeholder="Search command (fb, ig, tt, yt, joke, winner, antilink)..." oninput="renderCards()" />
       <div id="cardsContainer" class="grid-cards"></div>
     </main>
 
@@ -400,6 +410,9 @@
         <h2 style="font-family:Orbitron,sans-serif;font-size:0.98rem;color:var(--pink);margin-bottom:6px;">SUPPORT &amp; COMMUNITY</h2>
         <p style="color:var(--muted);">Direct official links for updates, chat support, and owner contact.</p>
         <div class="support-list">
+          <a class="support-link" href="https://whatsapp.com/channel/0029Vb9BAcI23n3Xew9aur1i" target="_blank" rel="noopener">
+            <span>𓆩♛𓆪 𝘿𝘾 𝗗𝗜𝗟𝗔𝗛𓆩♛𓆪 Channel</span><span>↗</span>
+          </a>
           <a class="support-link" href="https://chat.whatsapp.com/Jk1R7GckPptJ0gbcjx6NPf?s=cl&p=a&iam=2" target="_blank" rel="noopener">
             <span>👥 Official WhatsApp Group</span><span>↗</span>
           </a>
@@ -422,7 +435,7 @@
           <div style="font-family:'JetBrains Mono',monospace;font-size:0.7rem;color:var(--pink);">OWNER &amp; ARCHITECT</div>
           <h2 style="font-family:Orbitron,sans-serif;font-size:1.08rem;margin-top:4px;">Cyber Dilishan (D. C. Dilah)</h2>
           <div class="role-tag">Software &amp; Web Dev • Ethical Hacking Engineer</div>
-          <p class="bio-text">Lead developer behind DC MINI BOT 0.0, session persistence, status/guard toggles, and multi-platform tools.</p>
+          <p class="bio-text">Lead developer behind DC MINI BOT 0.0, session persistence, status/guard automation, and multi-platform tools.</p>
         </div>
 
         <div class="profile-card">
@@ -451,85 +464,83 @@
         category: "Core",
         items: [
           { cmd: "menu", desc: "Card menu" },
-          { cmd: "alive", desc: "Bot status" },
-          { cmd: "ping", desc: "Speed test" },
-          { cmd: "owner", desc: "Dev profile" },
-          { cmd: "group", desc: "WA group" },
-          { cmd: "pair", desc: "Pair number" }
+          { cmd: "alive", desc: "Status" },
+          { cmd: "ping", desc: "Speed" },
+          { cmd: "owner", desc: "Dev info" },
+          { cmd: "winner", desc: "Winner card" },
+          { cmd: "pair", desc: "Pair num" }
         ]
       },
       {
-        category: "Auto & Guard",
+        category: "Guard",
         items: [
-          { cmd: "autoview on/off", desc: "Auto view status" },
-          { cmd: "autoreact on/off", desc: "Auto react status" },
-          { cmd: "antilink on/off", desc: "Remove group links" },
-          { cmd: "welcome on/off", desc: "Group welcome" },
-          { cmd: "goodbye on/off", desc: "Group goodbye" }
+          { cmd: "antilink on/off", desc: "Link guard" },
+          { cmd: "welcome on/off", desc: "Welcome" },
+          { cmd: "goodbye on/off", desc: "Goodbye" }
         ]
       },
       {
         category: "Download",
         items: [
-          { cmd: "ytmp4", desc: "YouTube video DL" },
-          { cmd: "song", desc: "Audio / MP3 DL" },
-          { cmd: "ytmp3", desc: "YT audio DL" },
-          { cmd: "fb", desc: "Facebook video DL" },
-          { cmd: "ig", desc: "Instagram media DL" },
-          { cmd: "tt", desc: "TikTok video DL" },
-          { cmd: "tw", desc: "Twitter / X DL" },
-          { cmd: "pin", desc: "Pinterest media DL" },
-          { cmd: "mediafire", desc: "MediaFire file DL" },
-          { cmd: "gdrive", desc: "GDrive direct DL" },
-          { cmd: "apk", desc: "APK finder DL" }
+          { cmd: "ytmp4", desc: "YT video" },
+          { cmd: "song", desc: "Audio DL" },
+          { cmd: "ytmp3", desc: "YT audio" },
+          { cmd: "fb", desc: "FB video" },
+          { cmd: "ig", desc: "IG media" },
+          { cmd: "tt", desc: "TikTok DL" },
+          { cmd: "tw", desc: "X/Twitter" },
+          { cmd: "pin", desc: "Pinterest" },
+          { cmd: "mediafire", desc: "MediaFire" },
+          { cmd: "gdrive", desc: "GDrive DL" },
+          { cmd: "apk", desc: "APK DL" }
         ]
       },
       {
         category: "Fun",
         items: [
-          { cmd: "score", desc: "Live cricket score" },
-          { cmd: "ship", desc: "Love meter" },
-          { cmd: "joke", desc: "Random joke" },
-          { cmd: "fact", desc: "Cool fact" },
-          { cmd: "quote", desc: "Daily quote" },
-          { cmd: "roast", desc: "Fun roast" },
-          { cmd: "truth", desc: "Truth prompt" },
-          { cmd: "dare", desc: "Dare challenge" },
-          { cmd: "roll", desc: "Roll dice 1-6" },
-          { cmd: "coin", desc: "Flip coin" }
+          { cmd: "score", desc: "Cricket" },
+          { cmd: "ship", desc: "Love %" },
+          { cmd: "joke", desc: "Joke" },
+          { cmd: "fact", desc: "Fact" },
+          { cmd: "quote", desc: "Quote" },
+          { cmd: "roast", desc: "Roast" },
+          { cmd: "truth", desc: "Truth" },
+          { cmd: "dare", desc: "Dare" },
+          { cmd: "roll", desc: "Dice" },
+          { cmd: "coin", desc: "Coin" }
         ]
       },
       {
         category: "Channel & Poll",
         items: [
-          { cmd: "follow", desc: "Follow channel" },
-          { cmd: "react", desc: "Bulk channel react" },
-          { cmd: "vote", desc: "Bulk poll vote" }
+          { cmd: "follow", desc: "Follow ch" },
+          { cmd: "react", desc: "Bulk react" },
+          { cmd: "vote", desc: "Poll vote" }
         ]
       },
       {
         category: "Tools & AI",
         items: [
-          { cmd: "pp", desc: "Get profile DP" },
-          { cmd: "vv", desc: "View-once media" },
-          { cmd: "pdf", desc: "Image to PDF" },
-          { cmd: "link", desc: "Shorten URL" },
-          { cmd: "ai", desc: "AI image gen" },
-          { cmd: "sticker", desc: "Image to sticker" },
-          { cmd: "qr", desc: "Text to QR image" },
-          { cmd: "calc", desc: "Math calculator" }
+          { cmd: "pp", desc: "Get DP" },
+          { cmd: "vv", desc: "View-once" },
+          { cmd: "pdf", desc: "Img to PDF" },
+          { cmd: "link", desc: "Short URL" },
+          { cmd: "ai", desc: "AI photo" },
+          { cmd: "sticker", desc: "Sticker" },
+          { cmd: "qr", desc: "QR code" },
+          { cmd: "calc", desc: "Math" }
         ]
       },
       {
-        category: "Media & Group",
+        category: "Group",
         items: [
-          { cmd: "film", desc: "Movie info card" },
-          { cmd: "tagall", desc: "Tag all members" },
-          { cmd: "kick", desc: "Remove member" },
-          { cmd: "promote", desc: "Make group admin" },
-          { cmd: "demote", desc: "Remove admin" },
-          { cmd: "mute", desc: "Admins only chat" },
-          { cmd: "unmute", desc: "All members chat" }
+          { cmd: "film", desc: "Film info" },
+          { cmd: "tagall", desc: "Tag all" },
+          { cmd: "kick", desc: "Kick user" },
+          { cmd: "promote", desc: "Promote" },
+          { cmd: "demote", desc: "Demote" },
+          { cmd: "mute", desc: "Mute chat" },
+          { cmd: "unmute", desc: "Unmute" }
         ]
       }
     ];
