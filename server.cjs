@@ -17,6 +17,7 @@ const {
 const app = express();
 const PORT = process.env.PORT || 3000;
 
+const BOT_NAME = "DC MINI BOT 0.0";
 const SESSIONS_ROOT = path.join(__dirname, "sessions");
 const STATE_FILE = path.join(__dirname, "bot-state.json");
 const PUBLIC_DIR = path.join(__dirname, "public");
@@ -150,20 +151,12 @@ const COMMAND_CATEGORIES = [
   {
     category: "Core",
     items: [
-      { cmd: "menu", desc: "Card menu" },
+      { cmd: "menu", desc: "Bot menu" },
       { cmd: "alive", desc: "Status" },
       { cmd: "ping", desc: "Speed" },
       { cmd: "owner", desc: "Dev info" },
       { cmd: "winner", desc: "Winner card" },
       { cmd: "pair", desc: "Pair num" }
-    ]
-  },
-  {
-    category: "Guard",
-    items: [
-      { cmd: "antilink on/off", desc: "Link guard" },
-      { cmd: "welcome on/off", desc: "Welcome" },
-      { cmd: "goodbye on/off", desc: "Goodbye" }
     ]
   },
   {
@@ -241,11 +234,9 @@ function loadState() {
         autoStatusView: true,
         autoStatusReact: true,
         autoBotReact: true,
+        antiLinkEnabled: true,
         statusReactEmoji: parsed.statusReactEmoji || "❤️",
-        botReactEmoji: parsed.botReactEmoji || "⚡",
-        antiLinkGroups: parsed.antiLinkGroups || {},
-        welcomeGroups: parsed.welcomeGroups || {},
-        goodbyeGroups: parsed.goodbyeGroups || {}
+        botReactEmoji: parsed.botReactEmoji || "⚡"
       };
     }
   } catch (_) {}
@@ -254,11 +245,9 @@ function loadState() {
     autoStatusView: true,
     autoStatusReact: true,
     autoBotReact: true,
+    antiLinkEnabled: true,
     statusReactEmoji: "❤️",
-    botReactEmoji: "⚡",
-    antiLinkGroups: {},
-    welcomeGroups: {},
-    goodbyeGroups: {}
+    botReactEmoji: "⚡"
   };
 }
 
@@ -322,8 +311,8 @@ async function handleStatusAutoActions(sock, msg) {
 }
 
 async function handleAntiLinkInGroup(sock, msg, chatJid, text, isFromLinkedAccount, senderDigits) {
+  if (!dbState.antiLinkEnabled) return false;
   if (!chatJid?.endsWith("@g.us")) return false;
-  if (!dbState.antiLinkGroups[chatJid]) return false;
   if (isFromLinkedAccount) return false;
   if (OWNER_PHONE && senderDigits === OWNER_PHONE) return false;
   if (!containsLink(text)) return false;
@@ -807,9 +796,28 @@ async function fetchFilmInfo(query) {
   return { title: q, year: "N/A", genre: "Film", rating: "N/A", plot: `Film query: ${q}`, poster: null };
 }
 
+function buildOwnerVCard() {
+  return (
+    "BEGIN:VCARD\n" +
+    "VERSION:3.0\n" +
+    `FN:${OWNER_NAME}\n` +
+    "ORG:Dark Cyber;\n" +
+    "TEL;type=CELL;type=VOICE;waid=94765529447:+94 76 552 9447\n" +
+    "END:VCARD"
+  );
+}
+
+function buildTopBotAndDevHeader() {
+  return (
+    `🤖 *BOT NAME:* *${BOT_NAME}*\n` +
+    `👑 *DEVELOPER:* *${OWNER_NAME}*\n` +
+    `📞 *CONTACT:* +94 76 552 9447`
+  );
+}
+
 function buildChannelCompactMenuCard() {
   let out = `╭━━ *${CHANNEL_NAME}* ━━╮\n`;
-  out += `│ 🌸 *DC MINI BOT 0.0*\n`;
+  out += `│ 🌸 *${BOT_NAME}*\n`;
   out += `│ 🔗 ${CHANNEL_URL}\n`;
   out += `├──────────────────────\n`;
   for (const cat of COMMAND_CATEGORIES) {
@@ -903,7 +911,7 @@ async function startBotSession(phoneNumber, requestPairing = false) {
           await sendTracked(sock, sock.user.id, {
             text:
               `╭━━ *${CHANNEL_NAME}* ━━╮\n` +
-              `│ ⚡ *DC MINI BOT 0.0* Active\n` +
+              `│ ⚡ *${BOT_NAME}* Active\n` +
               `│ 🔗 ${CHANNEL_URL}\n` +
               `│ Type *.menu*\n` +
               `╰━━ *${OWNER_NAME}* ━━╯`
@@ -917,27 +925,6 @@ async function startBotSession(phoneNumber, requestPairing = false) {
       if (code !== DisconnectReason.loggedOut) {
         await delay(3000);
         startBotSession(phone, false).catch(() => {});
-      }
-    }
-  });
-
-  sock.ev.on("group-participants.update", async (ev) => {
-    const groupId = ev?.id;
-    if (!groupId?.endsWith("@g.us")) return;
-    const participants = ev?.participants || [];
-    if (ev.action === "add" && dbState.welcomeGroups[groupId]) {
-      for (const p of participants) {
-        await sendTracked(sock, groupId, {
-          text: `🌸 *WELCOME* to the group, @${p.split("@")[0]}! Type *.menu* to explore.`,
-          mentions: [p]
-        });
-      }
-    } else if ((ev.action === "remove" || ev.action === "leave") && dbState.goodbyeGroups[groupId]) {
-      for (const p of participants) {
-        await sendTracked(sock, groupId, {
-          text: `👋 *GOODBYE* @${p.split("@")[0]}! See you around.`,
-          mentions: [p]
-        });
       }
     }
   });
@@ -973,7 +960,7 @@ async function startBotSession(phoneNumber, requestPairing = false) {
       await autoReactToIncomingMsg(sock, from, msg);
       if (!text.startsWith(".")) {
         if (text.toLowerCase() === "hi" || text.toLowerCase() === "hello") {
-          await sendTracked(sock, from, { text: `🌸 *DC MINI BOT 0.0* Online! Type *.menu*\n🔗 ${CHANNEL_URL}` });
+          await sendTracked(sock, from, { text: `🌸 *${BOT_NAME}* Online! Type *.menu*\n🔗 ${CHANNEL_URL}` });
         }
         return;
       }
@@ -984,56 +971,22 @@ async function startBotSession(phoneNumber, requestPairing = false) {
     const parts = text.slice(1).trim().split(/\s+/);
     const cmd = (parts.shift() || "").toLowerCase();
     const argText = parts.join(" ").trim();
-    const toggleVal = argText.toLowerCase();
 
-    if (cmd === "antilink") {
-      if (!from.endsWith("@g.us")) {
-        await sendTracked(sock, from, { text: "🛡️ Use *.antilink on* or *.antilink off* inside a group." });
-        return;
-      }
-      if (toggleVal === "on" || toggleVal === "off") {
-        dbState.antiLinkGroups[from] = toggleVal === "on";
-        saveState(dbState);
-        await sendTracked(sock, from, {
-          text: `🛡️ Group Anti-Link is now *${dbState.antiLinkGroups[from] ? "ON" : "OFF"}*.`
-        });
+    if (cmd === "menu" || cmd === "help") {
+      await sendTracked(sock, from, { text: buildTopBotAndDevHeader() });
+      await sendTracked(sock, from, {
+        contacts: { displayName: OWNER_NAME, contacts: [{ vcard: buildOwnerVCard() }] }
+      });
+      const menuCardText = buildChannelCompactMenuCard();
+      if (fs.existsSync(MENU_IMAGE)) {
+        await sendTracked(sock, from, { image: fs.readFileSync(MENU_IMAGE), caption: menuCardText });
       } else {
-        await sendTracked(sock, from, {
-          text: `🛡️ Group Anti-Link: *${dbState.antiLinkGroups[from] ? "ON" : "OFF"}*\nUsage: *.antilink on* / *.antilink off*`
-        });
-      }
-    } else if (cmd === "welcome" || cmd === "goodbye") {
-      if (!from.endsWith("@g.us")) {
-        await sendTracked(sock, from, { text: `Use *.${cmd} on* or *.${cmd} off* in a group.` });
-        return;
-      }
-      const mapKey = cmd === "welcome" ? "welcomeGroups" : "goodbyeGroups";
-      if (toggleVal === "on" || toggleVal === "off") {
-        dbState[mapKey][from] = toggleVal === "on";
-        saveState(dbState);
-        await sendTracked(sock, from, {
-          text: `✨ Group *${cmd.toUpperCase()}* is now *${dbState[mapKey][from] ? "ON" : "OFF"}*.`
-        });
-      } else {
-        await sendTracked(sock, from, {
-          text: `✨ Group *${cmd.toUpperCase()}*: *${dbState[mapKey][from] ? "ON" : "OFF"}*`
-        });
+        await sendTracked(sock, from, { text: menuCardText });
       }
     } else if (cmd === "winner") {
-      if (!argText) {
-        await sendTracked(sock, from, {
-          text: buildWinnerChannelCard("No winner details provided.\nUsage: .winner <details>")
-        });
-        return;
-      }
-      await sendTracked(sock, from, { text: buildWinnerChannelCard(argText) });
-    } else if (cmd === "menu" || cmd === "help") {
-      const caption = buildChannelCompactMenuCard();
-      if (fs.existsSync(MENU_IMAGE)) {
-        await sendTracked(sock, from, { image: fs.readFileSync(MENU_IMAGE), caption });
-      } else {
-        await sendTracked(sock, from, { text: caption });
-      }
+      await sendTracked(sock, from, {
+        text: buildWinnerChannelCard(argText || "Winner announcement")
+      });
     } else if (
       ["ytmp4", "song", "ytmp3", "fb", "ig", "tt", "tw", "pin", "mediafire", "gdrive", "apk"].includes(cmd)
     ) {
@@ -1081,20 +1034,14 @@ async function startBotSession(phoneNumber, requestPairing = false) {
         text: `🔐 *Code:* *${rec.pairingCode || "Pending"}* (${rec.phone})`
       });
     } else if (cmd === "alive") {
-      await sendTracked(sock, from, { text: `⚡ *DC MINI BOT 0.0* Live | _${OWNER_NAME}_\n🔗 ${CHANNEL_URL}` });
+      await sendTracked(sock, from, { text: `⚡ *${BOT_NAME}* Live | _${OWNER_NAME}_\n🔗 ${CHANNEL_URL}` });
     } else if (cmd === "ping") {
       const start = Date.now();
       await sendTracked(sock, from, { text: `🏓 *${Date.now() - start}ms*` });
     } else if (cmd === "owner") {
-      const vcard =
-        "BEGIN:VCARD\n" +
-        "VERSION:3.0\n" +
-        `FN:${OWNER_NAME}\n` +
-        "ORG:Dark Cyber;\n" +
-        "TEL;type=CELL;type=VOICE;waid=94765529447:+94 76 552 9447\n" +
-        "END:VCARD";
       const caption =
         `👑 *OWNER & DEVELOPER*\n` +
+        `• *Bot:* ${BOT_NAME}\n` +
         `• *Name:* ${OWNER_NAME}\n` +
         `• *Channel:* ${CHANNEL_NAME}\n` +
         `• *Channel Link:* ${CHANNEL_URL}\n` +
@@ -1107,10 +1054,8 @@ async function startBotSession(phoneNumber, requestPairing = false) {
         await sendTracked(sock, from, { text: caption });
       }
       await sendTracked(sock, from, {
-        contacts: { displayName: OWNER_NAME, contacts: [{ vcard }] }
+        contacts: { displayName: OWNER_NAME, contacts: [{ vcard: buildOwnerVCard() }] }
       });
-    } else if (cmd === "group") {
-      await sendTracked(sock, from, { text: `👥 *Group:* ${GROUP_LINK}\n📢 *Channel:* ${CHANNEL_URL}` });
     } else if (cmd === "score") {
       await sendTracked(sock, from, { text: await fetchCricketScoreText(argText) });
     } else if (cmd === "ship") {
@@ -1295,11 +1240,11 @@ async function startBotSession(phoneNumber, requestPairing = false) {
 }
 
 app.get("/", (_req, res) => {
-  res.json({ ok: true, bot: "DC MINI BOT 0.0", owner: OWNER_NAME, channel: CHANNEL_URL, status: "online" });
+  res.json({ ok: true, bot: BOT_NAME, owner: OWNER_NAME, channel: CHANNEL_URL, status: "online" });
 });
 app.get("/health", (_req, res) => res.status(200).send("OK"));
 app.get("/api/menu", (_req, res) => {
-  res.json({ ok: true, bot: "DC MINI BOT 0.0", owner: OWNER_NAME, categories: COMMAND_CATEGORIES });
+  res.json({ ok: true, bot: BOT_NAME, owner: OWNER_NAME, categories: COMMAND_CATEGORIES });
 });
 app.post("/api/pair", async (req, res) => {
   try {
@@ -1313,7 +1258,7 @@ app.post("/api/pair", async (req, res) => {
 });
 
 app.listen(PORT, "0.0.0.0", async () => {
-  console.log(`DC MINI BOT 0.0 backend listening on port ${PORT}`);
+  console.log(`${BOT_NAME} backend listening on port ${PORT}`);
   const restored = await restoreSessionsFromFirestore();
   for (const ph of restored) {
     console.log(`Restoring session from Firestore: ${ph}`);

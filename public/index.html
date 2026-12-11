@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
   <title>DC MINI BOT 0.0 — Animated Cyber Console</title>
   <link rel="manifest" href="/manifest.json" />
-  <meta name="theme-color" content="#070611" />
+  <meta name="theme-color" content="#060510" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Orbitron:wght@600;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet" />
@@ -33,7 +33,6 @@
       overflow-x: hidden;
     }
 
-    /* Animated Background Layer */
     .bg-anim {
       position: fixed;
       inset: 0;
@@ -61,23 +60,9 @@
       opacity: 0.42;
       animation: orbFloat 11s ease-in-out infinite alternate;
     }
-    .orb-1 {
-      width: 240px; height: 240px;
-      background: #ec4899;
-      top: -40px; left: -50px;
-    }
-    .orb-2 {
-      width: 260px; height: 260px;
-      background: #22d3ee;
-      top: 28%; right: -70px;
-      animation-delay: -4s;
-    }
-    .orb-3 {
-      width: 280px; height: 280px;
-      background: #8b5cf6;
-      bottom: -60px; left: 20%;
-      animation-delay: -7s;
-    }
+    .orb-1 { width: 240px; height: 240px; background: #ec4899; top: -40px; left: -50px; }
+    .orb-2 { width: 260px; height: 260px; background: #22d3ee; top: 28%; right: -70px; animation-delay: -4s; }
+    .orb-3 { width: 280px; height: 280px; background: #8b5cf6; bottom: -60px; left: 20%; animation-delay: -7s; }
     @keyframes orbFloat {
       0% { transform: translate(0, 0) scale(1); }
       100% { transform: translate(26px, -24px) scale(1.12); }
@@ -85,7 +70,6 @@
 
     .app { max-width: 980px; margin: 0 auto; position: relative; z-index: 1; }
 
-    /* Banner & Hero */
     .hero-card {
       background: linear-gradient(160deg, rgba(25, 19, 52, 0.92), rgba(12, 9, 25, 0.94));
       border: 1px solid var(--border);
@@ -103,12 +87,7 @@
       background: linear-gradient(120deg, #1d1135, #2b124c, #0f2942);
       overflow: hidden;
     }
-    .banner-box img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
-    }
+    .banner-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .banner-overlay {
       position: absolute;
       inset: 0;
@@ -153,7 +132,6 @@
       border-radius: 10px;
     }
 
-    /* Mobile Tabs */
     .tabs {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -362,9 +340,9 @@
         <div class="banner-overlay"></div>
       </div>
       <div class="hero-body">
-        <div class="status-pill">● DC MINI BOT 0.0 • AUTO VIEW &amp; REACT ACTIVE</div>
+        <div class="status-pill">● DC MINI BOT 0.0 • ACTIVE</div>
         <h1 class="title">DC MINI BOT 0.0</h1>
-        <p class="subtitle">Multi-Platform Downloader • Fun &amp; Anti-Link Guard • Channel &amp; Winner Cards</p>
+        <p class="subtitle">Developer: Cyber Dilishan (D. C. Dilah) • Multi-Platform Downloader • Fun &amp; Winner Cards</p>
         <a class="ch-badge-link" href="https://whatsapp.com/channel/0029Vb9BAcI23n3Xew9aur1i" target="_blank" rel="noopener">
           𓆩♛𓆪 𝘿𝘾 𝗗𝗜𝗟𝗔𝗛𓆩♛𓆪 Channel ↗
         </a>
@@ -389,7 +367,7 @@
         </div>
       </div>
 
-      <input id="searchBox" class="search-input" type="text" placeholder="Search command (fb, ig, tt, yt, joke, winner, antilink)..." oninput="renderCards()" />
+      <input id="searchBox" class="search-input" type="text" placeholder="Search command (fb, ig, tt, yt, joke, winner, film)..." oninput="renderCards()" />
       <div id="cardsContainer" class="grid-cards"></div>
     </main>
 
@@ -463,20 +441,12 @@
       {
         category: "Core",
         items: [
-          { cmd: "menu", desc: "Card menu" },
+          { cmd: "menu", desc: "Bot menu" },
           { cmd: "alive", desc: "Status" },
           { cmd: "ping", desc: "Speed" },
           { cmd: "owner", desc: "Dev info" },
           { cmd: "winner", desc: "Winner card" },
           { cmd: "pair", desc: "Pair num" }
-        ]
-      },
-      {
-        category: "Guard",
-        items: [
-          { cmd: "antilink on/off", desc: "Link guard" },
-          { cmd: "welcome on/off", desc: "Welcome" },
-          { cmd: "goodbye on/off", desc: "Goodbye" }
         ]
       },
       {
