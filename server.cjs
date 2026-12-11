@@ -146,6 +146,22 @@ async function deleteSessionFromFirestore(phone) {
   }
 }
 
+async function restoreSingleSessionFromFirestore(phone) {
+  const clean = cleanPhone(phone);
+  if (!firestoreDb || !clean) return false;
+  try {
+    const doc = await firestoreDb.collection(SESSION_COLLECTION).doc(clean).get();
+    if (!doc.exists) return false;
+    const data = doc.data();
+    const chunks = Array.isArray(data?.chunks) ? data.chunks : [];
+    if (!chunks.length) return false;
+    return deserializeAuthDir(path.join(SESSIONS_ROOT, clean), chunks.join(""));
+  } catch (e) {
+    console.error(`Firestore single restore error (${clean}):`, e.message);
+    return false;
+  }
+}
+
 async function restoreSessionsFromFirestore() {
   if (!firestoreDb) return [];
   const restoredPhones = [];
@@ -632,7 +648,7 @@ async function startBotSession(phoneNumber, requestPairing = false) {
 
       if (isLoggedOut401) {
         record.status = "disconnected";
-        record.lastReason = "Logged out (401) — Re-pair or Start from Admin";
+        record.lastReason = "Disconnected (401) — Click ACTIVE in Admin Panel";
         record.onlineSince = null;
         record.updatedAt = Date.now();
         dbState.sessionsMeta[phone] = {
@@ -916,15 +932,19 @@ app.get("/health", (_req, res) => res.status(200).send("OK"));
 app.get("/api/menu", (_req, res) => {
   res.json({ ok: true, bot: BOT_NAME, owner: OWNER_NAME, webApp: WEB_APP_URL, sections: MENU_SECTIONS });
 });
-app.get("/api/sessions", (_req, res) => {
-  res.json({ ok: true, sessions: serializeSessionsStatus() });
-});
 app.post("/api/admin/login", (req, res) => {
   const email = req.body?.email || req.headers["x-admin-email"];
   if (!isAuthorizedAdminEmail(email)) {
     return res.status(401).json({ ok: false, error: "Invalid admin email." });
   }
   res.json({ ok: true, email: String(email).trim().toLowerCase(), sessions: serializeSessionsStatus() });
+});
+app.get("/api/admin/sessions", (req, res) => {
+  const adminEmail = req.headers["x-admin-email"] || req.query?.adminEmail;
+  if (!isAuthorizedAdminEmail(adminEmail)) {
+    return res.status(403).json({ ok: false, error: "Admin email authorization required." });
+  }
+  res.json({ ok: true, sessions: serializeSessionsStatus() });
 });
 app.post("/api/admin/session/start", async (req, res) => {
   try {
@@ -935,13 +955,7 @@ app.post("/api/admin/session/start", async (req, res) => {
     const phone = cleanPhone(req.body?.phone);
     if (!phone || phone.length < 8) return res.status(400).json({ ok: false, error: "Invalid phone" });
 
-    if (firestoreDb && !fs.existsSync(path.join(SESSIONS_ROOT, phone, "creds.json"))) {
-      const doc = await firestoreDb.collection(SESSION_COLLECTION).doc(phone).get();
-      if (doc.exists && Array.isArray(doc.data()?.chunks) && doc.data().chunks.length) {
-        deserializeAuthDir(path.join(SESSIONS_ROOT, phone), doc.data().chunks.join(""));
-      }
-    }
-
+    await restoreSingleSessionFromFirestore(phone);
     await startBotSession(phone, false);
     res.json({ ok: true, sessions: serializeSessionsStatus() });
   } catch (err) {
@@ -971,8 +985,7 @@ app.post("/api/pair", async (req, res) => {
       ok: true,
       phone: rec.phone,
       code: rec.pairingCode,
-      status: rec.status,
-      sessions: serializeSessionsStatus()
+      status: rec.status
     });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message || "Pairing failed" });
@@ -987,7 +1000,7 @@ app.listen(PORT, "0.0.0.0", async () => {
     : [];
   const allSaved = Array.from(new Set([...restored, ...diskPhones].map(cleanPhone).filter(Boolean)));
   for (const ph of allSaved) {
-    console.log(`Starting saved session: ${ph}`);
+    console.log(`Restoring & starting saved session: ${ph}`);
     startBotSession(ph, false).catch((e) => console.error(`Restore start failed (${ph}):`, e.message));
   }
 });

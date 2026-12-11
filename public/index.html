@@ -301,18 +301,12 @@
     <main id="panel-pair" class="panel">
       <div class="box-card">
         <h2 style="font-family:Cinzel,serif;font-size:1rem;color:var(--gold);margin-bottom:8px;">PAIR YOUR NUMBER</h2>
-        <p style="color:var(--muted);margin-bottom:12px;">Enter WhatsApp number with country code (e.g. <code>94765529447</code>) or use <code>.pair</code> on WhatsApp.</p>
+        <p style="color:var(--muted);margin-bottom:12px;">Enter WhatsApp number with country code (e.g. <code>94765529447</code>) or use <code>.pair</code> on WhatsApp. Your session is saved automatically to Firestore.</p>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <input id="pairPhone" class="search-input" type="tel" placeholder="94765529447" style="margin-bottom:0;flex:1;min-width:180px;" />
           <button id="pairBtn" class="btn btn-grad" type="button" onclick="getPairCode()">Get Code</button>
         </div>
         <div id="pairResult" style="margin-top:12px;"></div>
-      </div>
-
-      <div class="box-card">
-        <h2 style="font-family:Cinzel,serif;font-size:1rem;color:var(--cyan);margin-bottom:6px;">NUMBER CONNECTION STATUS</h2>
-        <p style="color:var(--muted);">Check whether each number is ACTIVE or DISCONNECTED.</p>
-        <div id="userStatusList" class="paired-list"></div>
       </div>
     </main>
 
@@ -359,7 +353,7 @@
     <main id="panel-admin" class="panel">
       <div id="adminLoginCard" class="box-card">
         <h2 style="font-family:Cinzel,serif;font-size:1rem;color:var(--gold);margin-bottom:8px;">ADMIN PANEL LOGIN</h2>
-        <p style="color:var(--muted);margin-bottom:12px;">Enter your authorized Admin Email to start or remove bot sessions.</p>
+        <p style="color:var(--muted);margin-bottom:12px;">Enter your authorized Admin Email to view Firestore sessions and activate disconnected accounts.</p>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <input id="adminLoginEmail" class="search-input" type="email" placeholder="admin@example.com" style="margin-bottom:0;flex:1;min-width:200px;" />
           <button id="adminLoginBtn" class="btn btn-grad" type="button" onclick="loginAdmin()">Login</button>
@@ -370,7 +364,7 @@
       <div id="adminDashboardCard" class="box-card" style="display:none;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
           <div>
-            <h2 style="font-family:Cinzel,serif;font-size:1rem;color:var(--cyan);">ADMIN SESSION CONTROL</h2>
+            <h2 style="font-family:Cinzel,serif;font-size:1rem;color:var(--cyan);">FIRESTORE SESSION ACCOUNTS</h2>
             <div id="loggedInAdminLabel" style="font-family:'JetBrains Mono',monospace;font-size:0.74rem;color:var(--emerald);margin-top:4px;"></div>
           </div>
           <button class="btn btn-copy" type="button" onclick="logoutAdmin()">Logout</button>
@@ -399,7 +393,7 @@
     function setTab(name) {
       document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
       document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("active", p.id === `panel-${name}`));
-      if (name === "pair" || name === "admin") fetchSessions();
+      if (name === "admin" && verifiedAdminEmail) fetchAdminSessions();
     }
 
     function openZoom(src) {
@@ -411,34 +405,11 @@
       document.getElementById("zoomModal").classList.remove("open");
     }
 
-    function renderUserStatusList() {
-      const wrap = document.getElementById("userStatusList");
-      if (!wrap) return;
-      if (!sessionsData.length) {
-        wrap.innerHTML = `<div style="color:var(--muted);font-size:0.92rem;">No numbers found yet.</div>`;
-        return;
-      }
-      wrap.innerHTML = sessionsData.map((s) => {
-        const isActive = Boolean(s.active || s.status === "connected");
-        const badge = isActive
-          ? `<span class="active-badge">ACTIVE</span>`
-          : `<span class="disc-badge">DISCONNECTED</span>`;
-        return `
-          <div class="paired-item">
-            <div>
-              <div class="paired-num">+${s.phone}</div>
-              <div class="paired-meta">Status: ${badge}</div>
-            </div>
-          </div>
-        `;
-      }).join("");
-    }
-
     function renderAdminSessionList() {
       const wrap = document.getElementById("adminSessionList");
       if (!wrap || !verifiedAdminEmail) return;
       if (!sessionsData.length) {
-        wrap.innerHTML = `<div style="color:var(--muted);font-size:0.92rem;">No saved sessions found.</div>`;
+        wrap.innerHTML = `<div style="color:var(--muted);font-size:0.92rem;">No Firestore session accounts found.</div>`;
         return;
       }
       wrap.innerHTML = sessionsData.map((s) => {
@@ -447,8 +418,8 @@
           ? `<span class="active-badge">ACTIVE</span>`
           : `<span class="disc-badge">DISCONNECTED</span>`;
         const detail = s.reason ? `<div class="paired-meta">${s.reason}</div>` : "";
-        const startBtn = !isActive
-          ? `<button class="btn btn-start" type="button" onclick="adminStartSession('${s.phone}')">START</button>`
+        const activateBtn = !isActive
+          ? `<button class="btn btn-start" type="button" onclick="adminActivateSession('${s.phone}')">ACTIVE</button>`
           : "";
         return `
           <div class="paired-item">
@@ -458,7 +429,7 @@
               ${detail}
             </div>
             <div class="action-group">
-              ${startBtn}
+              ${activateBtn}
               <button class="btn btn-rm" type="button" onclick="adminRemoveSession('${s.phone}')">REMOVE</button>
             </div>
           </div>
@@ -507,7 +478,6 @@
           verifiedAdminEmail = data.email || email;
           if (Array.isArray(data.sessions)) sessionsData = data.sessions;
           if (msg) msg.textContent = "";
-          renderUserStatusList();
           syncAdminView();
         } else {
           verifiedAdminEmail = "";
@@ -527,12 +497,13 @@
 
     function logoutAdmin() {
       verifiedAdminEmail = "";
+      sessionsData = [];
       const inp = document.getElementById("adminLoginEmail");
       if (inp) inp.value = "";
       syncAdminView();
     }
 
-    async function adminStartSession(phone) {
+    async function adminActivateSession(phone) {
       if (!verifiedAdminEmail) return;
       try {
         const res = await fetch(`${API_BASE}/api/admin/session/start`, {
@@ -546,7 +517,6 @@
         const data = await res.json();
         if (data?.ok && Array.isArray(data.sessions)) {
           sessionsData = data.sessions;
-          renderUserStatusList();
           renderAdminSessionList();
         }
       } catch (_) {}
@@ -565,19 +535,20 @@
         const data = await res.json();
         if (data?.ok && Array.isArray(data.sessions)) {
           sessionsData = data.sessions;
-          renderUserStatusList();
           renderAdminSessionList();
         }
       } catch (_) {}
     }
 
-    async function fetchSessions() {
+    async function fetchAdminSessions() {
+      if (!verifiedAdminEmail) return;
       try {
-        const res = await fetch(`${API_BASE}/api/sessions`);
+        const res = await fetch(`${API_BASE}/api/admin/sessions`, {
+          headers: { "x-admin-email": verifiedAdminEmail }
+        });
         const data = await res.json();
         if (data?.ok && Array.isArray(data.sessions)) {
           sessionsData = data.sessions;
-          renderUserStatusList();
           renderAdminSessionList();
         }
       } catch (_) {}
@@ -629,13 +600,7 @@
         const data = await res.json();
         if (data?.ok && data?.code) {
           latestCode = data.code;
-          if (Array.isArray(data.sessions)) {
-            sessionsData = data.sessions;
-            renderUserStatusList();
-            renderAdminSessionList();
-          } else {
-            fetchSessions();
-          }
+          if (verifiedAdminEmail) fetchAdminSessions();
           box.innerHTML = `
             <div class="code-out">${data.code}</div>
             <div style="display:flex;gap:8px;align-items:center;">
@@ -712,8 +677,7 @@
     drawPetals();
     renderSections();
     syncAdminView();
-    fetchSessions();
-    setInterval(fetchSessions, 15000);
+    setInterval(fetchAdminSessions, 15000);
   </script>
 </body>
 </html>
