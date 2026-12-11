@@ -212,7 +212,7 @@
     .btn-copy { background: rgba(103, 232, 249, 0.16); color: var(--cyan); border: 1px solid rgba(103, 232, 249, 0.38); }
     .btn-on { background: rgba(74, 222, 128, 0.2); color: var(--emerald); border: 1px solid rgba(74, 222, 128, 0.45); }
     .btn-off { background: rgba(248, 113, 113, 0.2); color: var(--danger); border: 1px solid rgba(248, 113, 113, 0.45); }
-    .btn-rm { background: rgba(148, 163, 184, 0.14); color: #e2e8f0; border: 1px solid rgba(148, 163, 184, 0.35); }
+    .btn-rm { background: rgba(251, 113, 133, 0.16); color: #fecdd3; border: 1px solid rgba(251, 113, 133, 0.45); }
     .code-out { font-family: "JetBrains Mono", monospace; font-size: 1.5rem; letter-spacing: 0.14em; color: var(--emerald); margin: 12px 0; }
 
     .paired-list { display: grid; gap: 10px; margin-top: 12px; }
@@ -233,6 +233,8 @@
     .timer-badge { color: var(--emerald); font-weight: 700; }
     .off-badge { color: var(--danger); font-weight: 700; }
     .action-group { display: flex; gap: 6px; flex-wrap: wrap; }
+    .admin-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    .admin-status { font-family: "JetBrains Mono", monospace; font-size: 0.75rem; margin-top: 6px; }
 
     .profiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(265px, 1fr)); gap: 14px; }
     .profile-card {
@@ -294,7 +296,7 @@
     </nav>
 
     <main id="panel-menu" class="panel active">
-      <input id="cmdSearch" class="search-input" type="text" placeholder="Filter commands (.pair, .vv, .film, .ytmp4, .tagall)..." oninput="renderSections()" />
+      <input id="cmdSearch" class="search-input" type="text" placeholder="Filter commands (.pair, .vv, .fulldp, .film, .ytmp4)..." oninput="renderSections()" />
       <div id="sectionsGrid" class="grid"></div>
     </main>
 
@@ -310,8 +312,13 @@
       </div>
 
       <div class="box-card">
-        <h2 style="font-family:Cinzel,serif;font-size:1rem;color:var(--cyan);margin-bottom:6px;">PAIRED NUMBERS, LIVE UPTIME &amp; REMOVE</h2>
-        <p style="color:var(--muted);">Toggle ON/OFF without re-pairing, see disconnect reason, or REMOVE unused numbers.</p>
+        <h2 style="font-family:Cinzel,serif;font-size:1rem;color:var(--cyan);margin-bottom:6px;">PAIRED NUMBERS &amp; LIVE UPTIME</h2>
+        <p style="color:var(--muted);">Any user can toggle ON/OFF without re-pairing. Removing numbers requires verified Admin Email.</p>
+        <div class="admin-row">
+          <input id="adminEmailInput" class="search-input" type="email" placeholder="Admin email to unlock REMOVE..." style="margin-bottom:0;flex:1;min-width:200px;" oninput="syncAdminEmail()" />
+          <button class="btn btn-copy" type="button" onclick="clearAdminEmail()">Lock Remove</button>
+        </div>
+        <div id="adminStatus" class="admin-status" style="color:var(--muted);">Admin Remove: Locked (users can only ON/OFF)</div>
         <div id="pairedList" class="paired-list"></div>
       </div>
     </main>
@@ -363,16 +370,43 @@
 
   <script>
     const API_BASE = "https://dc-mini-bot-production-f248c583.up.railway.app";
+    const ALLOWED_ADMINS = ["cyberdilishan@gmail.com"];
     let latestCode = "";
     let pairedSessions = [];
+    let currentAdminEmail = "";
 
     const SECTIONS = [
       { title: "Basic Commands", cmds: [".info", ".help", ".ping", ".pair"] },
-      { title: "Tool Commands", cmds: [".vv", ".pp", ".sticker", ".ai", ".link"] },
+      { title: "Tool Commands", cmds: [".vv", ".pp", ".fulldp", ".sticker", ".ai", ".link"] },
       { title: "Group Commands", cmds: [".promote", ".demote", ".tagall", ".kick", ".mute", ".unmute"] },
       { title: "Download Commands", cmds: [".film", ".ytmp3", ".ytmp4", ".song", ".insta", ".tiktok"] },
       { title: "Channel Commands", cmds: [".follow", ".react", ".vote"] }
     ];
+
+    function isAdminUnlocked() {
+      return ALLOWED_ADMINS.includes(String(currentAdminEmail || "").trim().toLowerCase());
+    }
+
+    function syncAdminEmail() {
+      currentAdminEmail = String(document.getElementById("adminEmailInput")?.value || "").trim().toLowerCase();
+      const st = document.getElementById("adminStatus");
+      if (st) {
+        if (isAdminUnlocked()) {
+          st.textContent = `Admin Remove: Unlocked (${currentAdminEmail})`;
+          st.style.color = "var(--emerald)";
+        } else {
+          st.textContent = "Admin Remove: Locked (users can only ON/OFF)";
+          st.style.color = "var(--muted)";
+        }
+      }
+      renderPairedSessions();
+    }
+
+    function clearAdminEmail() {
+      const inp = document.getElementById("adminEmailInput");
+      if (inp) inp.value = "";
+      syncAdminEmail();
+    }
 
     function setTab(name) {
       document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
@@ -404,6 +438,7 @@
         wrap.innerHTML = `<div style="color:var(--muted);font-size:0.92rem;">No paired numbers yet. Pair a number above to see its ON/OFF switch and online timer.</div>`;
         return;
       }
+      const canRemove = isAdminUnlocked();
       wrap.innerHTML = pairedSessions.map((s) => {
         const isOn = s.enabled !== false && s.status !== "off";
         const isOnline = isOn && s.status === "connected" && s.onlineSince;
@@ -413,6 +448,9 @@
             ? `<span style="color:var(--gold);font-weight:700;">${String(s.status || "STARTING").toUpperCase()}</span>`
             : `<span class="off-badge">OFF</span>`;
         const reasonLine = !isOnline && s.reason ? `<div class="paired-reason">${s.reason}</div>` : "";
+        const removeBtn = canRemove
+          ? `<button class="btn btn-rm" type="button" onclick="removeSession('${s.phone}')">REMOVE</button>`
+          : "";
         return `
           <div class="paired-item">
             <div>
@@ -426,11 +464,7 @@
                 type="button"
                 onclick="toggleSession('${s.phone}', ${!isOn})"
               >${isOn ? "TURN OFF" : "TURN ON"}</button>
-              <button
-                class="btn btn-rm"
-                type="button"
-                onclick="removeSession('${s.phone}')"
-              >REMOVE</button>
+              ${removeBtn}
             </div>
           </div>
         `;
@@ -464,9 +498,14 @@
     }
 
     async function removeSession(phone) {
+      if (!isAdminUnlocked()) return;
       try {
         const res = await fetch(`${API_BASE}/api/session/${encodeURIComponent(phone)}`, {
-          method: "DELETE"
+          method: "DELETE",
+          headers: {
+            "Content-Type": "application/json",
+            "x-admin-email": currentAdminEmail
+          }
         });
         const data = await res.json();
         if (data?.ok && Array.isArray(data.sessions)) {

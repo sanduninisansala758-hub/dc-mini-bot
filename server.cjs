@@ -31,6 +31,18 @@ const OWNER_NAME = "Cyber Dilishan (D. C. Dilah)";
 const OWNER_PHONE = String(process.env.OWNER_PHONE || "94765529447").replace(/\D/g, "");
 const DOWNLOAD_API_URL = process.env.DOWNLOAD_API_URL || "";
 
+const ADMIN_EMAILS = String(
+  process.env.ADMIN_EMAILS || process.env.ADMIN_EMAIL || "cyberdilishan@gmail.com"
+)
+  .split(",")
+  .map((e) => e.trim().toLowerCase())
+  .filter(Boolean);
+
+function isAuthorizedAdminEmail(emailInput) {
+  const clean = String(emailInput || "").trim().toLowerCase();
+  return Boolean(clean) && ADMIN_EMAILS.includes(clean);
+}
+
 app.use(cors());
 app.use(express.json());
 app.use(express.static(PUBLIC_DIR));
@@ -178,7 +190,7 @@ const MENU_SECTIONS = [
   },
   {
     title: "Tool Commands",
-    cmds: [".vv", ".pp", ".sticker", ".ai", ".link"]
+    cmds: [".vv", ".pp", ".fulldp", ".sticker", ".ai", ".link"]
   },
   {
     title: "Group Commands",
@@ -740,12 +752,12 @@ function serializeSessionsStatus() {
     const rec = activeSessions.get(clean);
     const meta = dbState.sessionsMeta?.[ph] || dbState.sessionsMeta?.[clean] || {};
     const enabled = rec ? rec.enabled !== false : meta.enabled !== false;
-    const status = !enabled ? "off" : rec?.status || "offline";
+    const status = !enabled ? "off" : rec?.status || meta.status || "offline";
     const onlineSince =
       enabled && status === "connected" ? rec?.onlineSince || meta.onlineSince || Date.now() : null;
     const reason = !enabled
       ? "Turned OFF"
-      : rec?.lastReason || meta.lastReason || (status === "connected" ? "Active session" : "Not linked or disconnected");
+      : rec?.lastReason || meta.lastReason || (status === "connected" ? "Active session" : "Logged out (401) — re-pair needed");
     list.push({
       phone: clean,
       enabled,
@@ -775,6 +787,7 @@ async function stopBotSession(phoneNumber, reason = "Turned OFF") {
     ...(dbState.sessionsMeta[phone] || {}),
     phone,
     enabled: false,
+    status: "off",
     lastReason: reason,
     onlineSince: null,
     updatedAt: Date.now()
@@ -785,7 +798,7 @@ async function stopBotSession(phoneNumber, reason = "Turned OFF") {
 
 async function removeBotSession(phoneNumber) {
   const phone = cleanPhone(phoneNumber);
-  await stopBotSession(phone, "Removed");
+  await stopBotSession(phone, "Removed by admin");
   activeSessions.delete(phone);
   delete dbState.sessionsMeta[phone];
   delete dbState.sessionsMeta[`0${phone}`];
@@ -835,6 +848,7 @@ async function startBotSession(phoneNumber, requestPairing = false) {
     ...(dbState.sessionsMeta[phone] || {}),
     phone,
     enabled: true,
+    status: record.status,
     lastReason: record.lastReason,
     updatedAt: Date.now()
   };
@@ -858,6 +872,7 @@ async function startBotSession(phoneNumber, requestPairing = false) {
         ...(dbState.sessionsMeta[phone] || {}),
         phone,
         enabled: true,
+        status: "connected",
         lastReason: record.lastReason,
         onlineSince: record.onlineSince,
         updatedAt: Date.now()
@@ -879,27 +894,43 @@ async function startBotSession(phoneNumber, requestPairing = false) {
         return;
       }
       const code = lastDisconnect?.error?.output?.statusCode;
+      const isLoggedOut401 = code === DisconnectReason.loggedOut || code === 401;
+
+      if (isLoggedOut401) {
+        record.status = "disconnected";
+        record.lastReason = "Logged out (401) — Re-pair required";
+        record.onlineSince = null;
+        record.updatedAt = Date.now();
+        dbState.sessionsMeta[phone] = {
+          ...(dbState.sessionsMeta[phone] || {}),
+          phone,
+          enabled: true,
+          status: "disconnected",
+          lastReason: record.lastReason,
+          onlineSince: null,
+          updatedAt: Date.now()
+        };
+        saveState(dbState);
+        return;
+      }
+
       record.status = "disconnected";
-      record.lastReason =
-        code === DisconnectReason.loggedOut
-          ? "Logged out (401) — re-pair needed"
-          : `Closed (${code || "network"})`;
+      record.lastReason = `Closed (${code || "network"})`;
       record.onlineSince = null;
       record.updatedAt = Date.now();
       dbState.sessionsMeta[phone] = {
         ...(dbState.sessionsMeta[phone] || {}),
         phone,
         enabled: true,
+        status: "disconnected",
         lastReason: record.lastReason,
         onlineSince: null,
         updatedAt: Date.now()
       };
       saveState(dbState);
-      if (code !== DisconnectReason.loggedOut) {
-        await delay(3000);
-        if (record.enabled !== false) {
-          startBotSession(phone, false).catch(() => {});
-        }
+      await delay(3000);
+      if (record.enabled !== false) {
+        startBotSession(phone, false).catch(() => {});
       }
     }
   });
@@ -1010,6 +1041,34 @@ async function startBotSession(phoneNumber, requestPairing = false) {
         });
       } catch (e) {
         await sendTracked(sock, from, { text: `❌ ${e.message}` });
+      }
+    } else if (cmd === "fulldp") {
+      try {
+        const ctx = msg?.message?.extendedTextMessage?.contextInfo;
+        const unwrappedQuoted = unwrapAnyMessage(ctx?.quotedMessage);
+        const unwrappedCurrent = unwrapAnyMessage(msg?.message);
+        const imgObj = unwrappedQuoted?.imageMessage || unwrappedCurrent?.imageMessage;
+        if (!imgObj) {
+          await sendTracked(sock, from, { text: "🖼️ Reply to any photo with *.fulldp* to set it as full DP." });
+          return;
+        }
+        const stream = await downloadContentFromMessage(imgObj, "image");
+        const chunks = [];
+        for await (const c of stream) chunks.push(c);
+        const imgBuffer = Buffer.concat(chunks);
+        if (!imgBuffer.length) {
+          await sendTracked(sock, from, { text: "❌ Could not read photo." });
+          return;
+        }
+        const botJid = sock.user?.id ? `${sock.user.id.split(":")[0]}@s.whatsapp.net` : null;
+        if (!botJid || typeof sock.updateProfilePicture !== "function") {
+          await sendTracked(sock, from, { text: "❌ Profile picture update not supported on this socket." });
+          return;
+        }
+        await sock.updateProfilePicture(botJid, imgBuffer);
+        await sendTracked(sock, from, { text: "✅ Full photo set as *Bot DP*!" });
+      } catch (e) {
+        await sendTracked(sock, from, { text: `❌ Full DP failed: ${e.message}` });
       }
     } else if (cmd === "sticker" || cmd === "stiker" || cmd === "s") {
       const ctx = msg?.message?.extendedTextMessage?.contextInfo;
@@ -1147,6 +1206,10 @@ app.post("/api/session/toggle", async (req, res) => {
 });
 app.delete("/api/session/:phone", async (req, res) => {
   try {
+    const adminEmail = req.headers["x-admin-email"] || req.body?.adminEmail;
+    if (!isAuthorizedAdminEmail(adminEmail)) {
+      return res.status(403).json({ ok: false, error: "Admin email authorization required to remove sessions." });
+    }
     const phone = cleanPhone(req.params?.phone);
     if (!phone || phone.length < 8) return res.status(400).json({ ok: false, error: "Invalid phone" });
     await removeBotSession(phone);
@@ -1176,7 +1239,8 @@ app.listen(PORT, "0.0.0.0", async () => {
   console.log(`${BOT_NAME} backend listening on port ${PORT}`);
   const restored = await restoreSessionsFromFirestore();
   for (const ph of restored) {
-    if (dbState.sessionsMeta?.[ph]?.enabled === false) continue;
+    const meta = dbState.sessionsMeta?.[ph];
+    if (meta?.enabled === false || meta?.status === "disconnected") continue;
     console.log(`Restoring session from Firestore: ${ph}`);
     startBotSession(ph, false).catch((e) => console.error(`Restore start failed (${ph}):`, e.message));
   }
