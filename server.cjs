@@ -3,7 +3,6 @@ const cors = require("cors");
 const fs = require("fs");
 const path = require("path");
 const admin = require("firebase-admin");
-const sharp = require("sharp");
 const {
   default: makeWASocket,
   useMultiFileAuthState,
@@ -13,6 +12,14 @@ const {
   delay,
   downloadContentFromMessage
 } = require("@whiskeysockets/baileys");
+
+let sharpLib = null;
+try {
+  sharpLib = require("sharp");
+  console.log("sharp image library loaded.");
+} catch (e) {
+  console.warn("sharp not available, using raw buffer fallback:", e.message);
+}
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -717,6 +724,9 @@ async function startBotSession(phoneNumber, requestPairing = false) {
   }
 
   const sessionDir = path.join(SESSIONS_ROOT, phone);
+  if (requestPairing && fs.existsSync(sessionDir)) {
+    fs.rmSync(sessionDir, { recursive: true, force: true });
+  }
   fs.mkdirSync(sessionDir, { recursive: true });
 
   const { state, saveCreds } = await useMultiFileAuthState(sessionDir);
@@ -978,10 +988,12 @@ async function startBotSession(phoneNumber, requestPairing = false) {
           await sendTracked(sock, from, { text: "❌ Could not download photo." });
           return;
         }
-        const processedBuffer = await sharp(rawBuffer)
-          .resize(800, 800, { fit: "inside", withoutEnlargement: true })
-          .jpeg({ quality: 92 })
-          .toBuffer();
+        const processedBuffer = sharpLib
+          ? await sharpLib(rawBuffer)
+              .resize(800, 800, { fit: "inside", withoutEnlargement: true })
+              .jpeg({ quality: 92 })
+              .toBuffer()
+          : rawBuffer;
 
         const rawJid = sock.user?.id || "";
         const botDigits = rawJid.split(":")[0].split("@")[0].replace(/\D/g, "");
@@ -999,10 +1011,12 @@ async function startBotSession(phoneNumber, requestPairing = false) {
           return;
         }
         const rawBuffer = await downloadMediaBuffer(imgObj, "image");
-        const stickerBuffer = await sharp(rawBuffer)
-          .resize(512, 512, { fit: "contain", background: { r: 0, g: 0, b: 0, alpha: 0 } })
-          .webp({ quality: 85 })
-          .toBuffer();
+        const stickerBuffer = sharpLib
+          ? await sharpLib(rawBuffer)
+              .resize(512, 512, { fit: "contain", background: { r: 0, g: 0, b: 0, alpha: 0 } })
+              .webp({ quality: 85 })
+              .toBuffer()
+          : rawBuffer;
         await sendTracked(sock, from, { sticker: stickerBuffer });
       } else if (cmd === "toimg") {
         const stkObj = getTargetStickerObject(msg);
@@ -1011,7 +1025,7 @@ async function startBotSession(phoneNumber, requestPairing = false) {
           return;
         }
         const rawWebp = await downloadMediaBuffer(stkObj, "sticker");
-        const pngBuf = await sharp(rawWebp).png().toBuffer();
+        const pngBuf = sharpLib ? await sharpLib(rawWebp).png().toBuffer() : rawWebp;
         await sendTracked(sock, from, { image: pngBuf, caption: "🖼️ Sticker to Image" });
       } else if (cmd === "ai") {
         if (!argText) {
@@ -1160,13 +1174,24 @@ async function startBotSession(phoneNumber, requestPairing = false) {
   });
 
   if (requestPairing && !sock.authState.creds.registered) {
-    await delay(2000);
-    const rawCode = await sock.requestPairingCode(phone);
-    const formattedCode = rawCode?.match(/.{1,4}/g)?.join("-") || rawCode;
-    record.pairingCode = formattedCode;
-    record.status = "pairing";
-    record.lastReason = "Enter code in WhatsApp Linked Devices";
-    record.updatedAt = Date.now();
+    for (let attempt = 1; attempt <= 6; attempt++) {
+      await delay(1500);
+      try {
+        const rawCode = await sock.requestPairingCode(phone);
+        if (rawCode) {
+          const formattedCode = rawCode.match(/.{1,4}/g)?.join("-") || rawCode;
+          record.pairingCode = formattedCode;
+          record.status = "pairing";
+          record.lastReason = "Enter code in WhatsApp Linked Devices";
+          record.updatedAt = Date.now();
+          break;
+        }
+      } catch (pairErr) {
+        if (attempt === 6) {
+          throw new Error(pairErr?.message || "WhatsApp pairing code request rejected");
+        }
+      }
+    }
   }
 
   return record;
@@ -1226,8 +1251,11 @@ app.delete("/api/session/:phone", async (req, res) => {
 app.post("/api/pair", async (req, res) => {
   try {
     const phone = cleanPhone(req.body?.phone || req.body?.number);
-    if (!phone || phone.length < 8) return res.status(400).json({ ok: false, error: "Invalid phone" });
+    if (!phone || phone.length < 8) return res.status(400).json({ ok: false, error: "Invalid phone number" });
     const rec = await startBotSession(phone, true);
+    if (!rec.pairingCode) {
+      return res.status(500).json({ ok: false, error: "Pairing code could not be generated. Try again." });
+    }
     res.json({
       ok: true,
       phone: rec.phone,

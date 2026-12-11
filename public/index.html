@@ -383,7 +383,7 @@
   </div>
 
   <script>
-    const API_BASE = "https://dc-mini-bot-production-f248c583.up.railway.app";
+    const API_BASE = window.location.origin;
     const CHANNEL_LINK = "https://whatsapp.com/channel/0029Vb9BAcI23n3Xew9aur1i";
     const GROUP_LINK = "https://chat.whatsapp.com/Jk1R7GckPptJ0gbcjx6NPf?s=cl&p=a&iam=2";
     let latestCode = "";
@@ -630,10 +630,10 @@
             </div>
           `;
         } else {
-          box.innerHTML = `<span style="color:#fda4af;">${data?.error || "Failed"}</span>`;
+          box.innerHTML = `<span style="color:#fda4af;">${data?.error || "Pairing code request failed."}</span>`;
         }
       } catch (e) {
-        box.innerHTML = `<span style="color:#fda4af;">${e.message}</span>`;
+        box.innerHTML = `<span style="color:#fda4af;">${e.message || "Network error"}</span>`;
       } finally {
         btn.disabled = false;
       }
