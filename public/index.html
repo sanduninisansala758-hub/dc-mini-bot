@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
-  <title>DC MINI BOT 0.0 — Plum Blossom Imperial UI</title>
+  <title>DC MINI BOT 0.0 — Chinese Imperial Edition</title>
   <link rel="manifest" href="/manifest.json" />
   <meta name="theme-color" content="#090512" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -12,11 +12,12 @@
   <style>
     :root {
       --bg: #090512;
-      --card: rgba(20, 12, 34, 0.85);
-      --border: rgba(251, 113, 133, 0.34);
+      --card: rgba(24, 11, 38, 0.86);
+      --border: rgba(251, 113, 133, 0.36);
       --blossom: #fda4af;
       --rose: #fb7185;
       --gold: #fcd34d;
+      --jade: #34d399;
       --cyan: #67e8f9;
       --emerald: #4ade80;
       --danger: #f87171;
@@ -28,7 +29,7 @@
       min-height: 100vh;
       font-family: "Rajdhani", sans-serif;
       color: var(--text);
-      background: radial-gradient(circle at 50% 10%, #241038 0%, var(--bg) 72%);
+      background: radial-gradient(circle at 50% 8%, #2e1147 0%, #140824 45%, var(--bg) 82%);
       padding: 12px 12px 54px;
       overflow-x: hidden;
       position: relative;
@@ -46,11 +47,11 @@
     .app { max-width: 980px; margin: 0 auto; position: relative; z-index: 2; }
 
     .hero {
-      background: linear-gradient(155deg, rgba(36, 17, 56, 0.9), rgba(14, 8, 25, 0.94));
-      border: 1px solid var(--border);
+      background: linear-gradient(155deg, rgba(45, 16, 68, 0.92), rgba(14, 7, 24, 0.95));
+      border: 1px solid rgba(252, 211, 77, 0.38);
       border-radius: 22px;
       overflow: hidden;
-      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55), 0 0 28px rgba(251, 113, 133, 0.18);
+      box-shadow: 0 16px 38px rgba(0, 0, 0, 0.6), 0 0 30px rgba(251, 113, 133, 0.2);
       margin-bottom: 14px;
     }
     .banner-wrap {
@@ -58,7 +59,7 @@
       width: 100%;
       aspect-ratio: 16 / 7;
       max-height: 250px;
-      background: linear-gradient(125deg, #2d1247, #4a154b, #14223d);
+      background: linear-gradient(125deg, #3b1152, #5c164e, #0f2c38);
       overflow: hidden;
     }
     .banner-wrap img {
@@ -77,7 +78,7 @@
     .banner-shade {
       position: absolute;
       inset: 0;
-      background: linear-gradient(180deg, rgba(9, 5, 18, 0.12) 0%, rgba(9, 5, 18, 0.85) 100%);
+      background: linear-gradient(180deg, rgba(9, 5, 18, 0.12) 0%, rgba(9, 5, 18, 0.86) 100%);
       pointer-events: none;
     }
     .hero-content { padding: 14px 16px 18px; }
@@ -86,17 +87,17 @@
       font-family: "JetBrains Mono", monospace;
       font-size: 0.7rem;
       color: var(--gold);
-      background: rgba(252, 211, 77, 0.12);
-      border: 1px solid rgba(252, 211, 77, 0.36);
+      background: rgba(252, 211, 77, 0.14);
+      border: 1px solid rgba(252, 211, 77, 0.42);
       padding: 4px 10px;
       border-radius: 999px;
       margin-bottom: 8px;
     }
     .hero-title {
       font-family: "Cinzel", serif;
-      font-size: clamp(1.35rem, 5.2vw, 2.1rem);
+      font-size: clamp(1.35rem, 5.2vw, 2.15rem);
       font-weight: 800;
-      background: linear-gradient(90deg, #ffe4e6, var(--blossom), var(--gold));
+      background: linear-gradient(90deg, #ffe4e6, var(--blossom), var(--gold), var(--jade));
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
       line-height: 1.15;
@@ -108,10 +109,11 @@
       font-family: "JetBrains Mono", monospace;
       font-size: 0.74rem;
       color: #fff;
-      background: rgba(251, 113, 133, 0.16);
-      border: 1px solid rgba(251, 113, 133, 0.42);
+      background: rgba(251, 113, 133, 0.18);
+      border: 1px solid rgba(252, 211, 77, 0.38);
       padding: 6px 11px;
       border-radius: 10px;
+      cursor: pointer;
     }
 
     .tabs {
@@ -122,11 +124,11 @@
       position: sticky;
       top: 8px;
       z-index: 20;
-      background: rgba(9, 5, 18, 0.85);
+      background: rgba(9, 5, 18, 0.88);
       backdrop-filter: blur(12px);
       padding: 6px;
       border-radius: 16px;
-      border: 1px solid rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(252, 211, 77, 0.16);
     }
     .tab-btn {
       font-family: "Cinzel", serif;
@@ -141,8 +143,8 @@
     }
     .tab-btn.active {
       color: #fff;
-      border-color: rgba(251, 113, 133, 0.55);
-      background: linear-gradient(135deg, rgba(251, 113, 133, 0.28), rgba(168, 85, 247, 0.24));
+      border-color: rgba(252, 211, 77, 0.52);
+      background: linear-gradient(135deg, rgba(251, 113, 133, 0.3), rgba(168, 85, 247, 0.26));
     }
 
     .panel { display: none; }
@@ -208,7 +210,7 @@
       border: none;
       cursor: pointer;
     }
-    .btn-grad { background: linear-gradient(90deg, #fb7185, #a855f7); color: #fff; }
+    .btn-grad { background: linear-gradient(90deg, #fb7185, #d946ef, #eab308); color: #090512; }
     .btn-copy { background: rgba(103, 232, 249, 0.16); color: var(--cyan); border: 1px solid rgba(103, 232, 249, 0.38); }
     .btn-start { background: rgba(74, 222, 128, 0.2); color: var(--emerald); border: 1px solid rgba(74, 222, 128, 0.45); }
     .btn-rm { background: rgba(248, 113, 113, 0.18); color: #fecaca; border: 1px solid rgba(248, 113, 113, 0.45); }
@@ -235,8 +237,8 @@
 
     .profiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(265px, 1fr)); gap: 14px; }
     .profile-card {
-      background: linear-gradient(155deg, rgba(36, 17, 56, 0.92), rgba(14, 8, 25, 0.95));
-      border: 1px solid rgba(252, 211, 77, 0.34);
+      background: linear-gradient(155deg, rgba(42, 16, 62, 0.92), rgba(14, 8, 25, 0.95));
+      border: 1px solid rgba(252, 211, 77, 0.36);
       border-radius: 20px;
       padding: 18px;
       text-align: center;
@@ -246,7 +248,7 @@
       margin: 0 auto 12px;
       border-radius: 50%;
       padding: 3px;
-      background: linear-gradient(135deg, var(--rose), var(--gold), var(--cyan));
+      background: linear-gradient(135deg, var(--rose), var(--gold), var(--jade));
       cursor: zoom-in;
     }
     .dp-ring img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; background: #140c22; display: block; }
@@ -275,13 +277,15 @@
         <div class="banner-shade"></div>
       </div>
       <div class="hero-content">
-        <div class="pill">✿ DC MINI BOT 0.0 • OFFICIAL MINI BOT</div>
+        <div class="pill">🏮 DC MINI BOT 0.0 • CHINESE IMPERIAL SL EDITION</div>
         <h1 class="hero-title">DC MINI BOT 0.0</h1>
         <p class="hero-sub">Developer: Cyber Dilishan (D. C. Dilah) • Contact: +94 76 552 9447</p>
         <div class="links-row">
-          <a class="link-chip" href="https://whatsapp.com/channel/0029Vb9BAcI23n3Xew9aur1i" target="_blank" rel="noopener">Channel ↗</a>
+          <a class="link-chip" href="https://whatsapp.com/channel/0029Vb9BAcI23n3Xew9aur1i" target="_blank" rel="noopener">𓆩♛𓆪 𝘿𝘾 𝗗𝗜𝗟𝗔𝗛𓆩♛𓆪 Channel ↗</a>
           <a class="link-chip" href="https://chat.whatsapp.com/Jk1R7GckPptJ0gbcjx6NPf?s=cl&p=a&iam=2" target="_blank" rel="noopener">WhatsApp Group ↗</a>
+          <button class="link-chip" type="button" onclick="copyViralInvite()">📋 Copy Viral Invite</button>
         </div>
+        <div id="viralToast" style="font-family:'JetBrains Mono',monospace;font-size:0.75rem;color:var(--jade);margin-top:6px;"></div>
       </div>
     </header>
 
@@ -294,7 +298,7 @@
     </nav>
 
     <main id="panel-menu" class="panel active">
-      <input id="cmdSearch" class="search-input" type="text" placeholder="Filter commands (.menu, .ping, .vv, .fulldp, .sticker, .film)..." oninput="renderSections()" />
+      <input id="cmdSearch" class="search-input" type="text" placeholder="Filter commands (.menu, .share, .vv, .pp, .fulldp, .sticker, .time, .weather)..." oninput="renderSections()" />
       <div id="sectionsGrid" class="grid"></div>
     </main>
 
@@ -326,7 +330,7 @@
           </div>
           <h2 style="font-family:Cinzel,serif;font-size:1.1rem;color:var(--blossom);">Chinese Blossom Edition</h2>
           <p style="color:var(--gold);font-family:'JetBrains Mono',monospace;font-size:0.78rem;margin:6px 0;">DC MINI BOT 0.0</p>
-          <p style="color:var(--muted);">Animated falling plum blossoms &amp; premium mobile interface.</p>
+          <p style="color:var(--muted);">Animated falling plum blossoms, jade/gold imperial polish &amp; viral channel growth.</p>
         </div>
       </div>
     </main>
@@ -380,15 +384,32 @@
 
   <script>
     const API_BASE = "https://dc-mini-bot-production-f248c583.up.railway.app";
+    const CHANNEL_LINK = "https://whatsapp.com/channel/0029Vb9BAcI23n3Xew9aur1i";
+    const GROUP_LINK = "https://chat.whatsapp.com/Jk1R7GckPptJ0gbcjx6NPf?s=cl&p=a&iam=2";
     let latestCode = "";
     let sessionsData = [];
     let verifiedAdminEmail = "";
 
     const SECTIONS = [
-      { title: "Basic Commands", cmds: [".menu", ".ping", ".info", ".owner", ".pair"] },
-      { title: "Tool Commands", cmds: [".vv", ".pp", ".fulldp", ".sticker", ".ai", ".link", ".film"] },
-      { title: "Group Commands", cmds: [".promote", ".demote", ".tagall", ".kick", ".mute", ".unmute"] }
+      { title: "Basic & Growth", cmds: [".menu", ".ping", ".alive", ".runtime", ".info", ".owner", ".pair", ".share", ".invite"] },
+      { title: "Tool Commands", cmds: [".vv", ".pp", ".fulldp", ".sticker", ".toimg", ".ai", ".link", ".film", ".quote", ".calc", ".time", ".weather"] },
+      { title: "Group Commands", cmds: [".promote", ".demote", ".tagall", ".kick", ".mute", ".unmute", ".antilink", ".warn", ".ginfo", ".welcome"] }
     ];
+
+    async function copyViralInvite() {
+      const msg =
+        `🌸 *𓆩♛𓆪 𝘿𝘾 𝗗𝗜𝗟𝗔𝗛𓆩♛𓆪*\n` +
+        `🏮 *DC MINI BOT 0.0 — Chinese Imperial Edition*\n` +
+        `⚡ Pair your WhatsApp & use .menu, .vv, .pp, .fulldp, .sticker, .ai & group commands!\n` +
+        `🌐 Pair App: ${API_BASE}\n` +
+        `📢 Channel: ${CHANNEL_LINK}\n` +
+        `👥 Group: ${GROUP_LINK}`;
+      try {
+        await navigator.clipboard.writeText(msg);
+      } catch (_) {}
+      const toast = document.getElementById("viralToast");
+      if (toast) toast.textContent = "Viral channel invite copied! Paste & share on WhatsApp/Groups.";
+    }
 
     function setTab(name) {
       document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
@@ -564,7 +585,7 @@
         if (!filtered.length) return "";
         return `
           <div class="section-card">
-            <div class="section-title">✿ ${sec.title}</div>
+            <div class="section-title">🏮 ${sec.title}</div>
             <div>${filtered.map((c) => `<span class="cmd-chip">${c}</span>`).join("")}</div>
           </div>
         `;
@@ -628,7 +649,7 @@
     }
 
     function initPetals() {
-      const count = Math.min(42, Math.floor((window.innerWidth * window.innerHeight) / 24000) + 18);
+      const count = Math.min(44, Math.floor((window.innerWidth * window.innerHeight) / 24000) + 18);
       petals = Array.from({ length: count }, () => ({
         x: Math.random() * canvas.width,
         y: Math.random() * canvas.height,
@@ -660,7 +681,7 @@
         ctx.moveTo(0, -p.r);
         ctx.quadraticCurveTo(p.r, 0, 0, p.r);
         ctx.quadraticCurveTo(-p.r, 0, 0, -p.r);
-        ctx.fillStyle = "rgba(253, 164, 175, 0.72)";
+        ctx.fillStyle = "rgba(253, 164, 175, 0.75)";
         ctx.fill();
         ctx.restore();
       }

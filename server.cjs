@@ -208,18 +208,18 @@ function toFancyFont(str) {
 const MENU_SECTIONS = [
   {
     id: "basic",
-    title: "Basic Commands",
-    cmds: [".menu", ".ping", ".alive", ".runtime", ".info", ".owner", ".pair"]
+    title: "Basic & Growth",
+    cmds: [".menu", ".ping", ".alive", ".runtime", ".info", ".owner", ".pair", ".share", ".invite"]
   },
   {
     id: "tools",
     title: "Tool Commands",
-    cmds: [".vv", ".pp", ".fulldp", ".sticker", ".toimg", ".ai", ".link", ".film", ".quote", ".calc"]
+    cmds: [".vv", ".pp", ".fulldp", ".sticker", ".toimg", ".ai", ".link", ".film", ".quote", ".calc", ".time", ".weather"]
   },
   {
     id: "group",
     title: "Group Commands",
-    cmds: [".promote", ".demote", ".tagall", ".kick", ".mute", ".unmute", ".antilink", ".warn", ".ginfo"]
+    cmds: [".promote", ".demote", ".tagall", ".kick", ".mute", ".unmute", ".antilink", ".warn", ".ginfo", ".welcome"]
   }
 ];
 
@@ -233,6 +233,7 @@ function loadState() {
         autoStatusView: true,
         autoStatusReply: true,
         antiLinkEnabled: parsed.antiLinkEnabled !== false,
+        welcomeEnabled: parsed.welcomeEnabled !== false,
         statusReplyText: parsed.statusReplyText || "✨ Status viewed by DC MINI BOT 0.0!"
       };
     }
@@ -243,6 +244,7 @@ function loadState() {
     autoStatusView: true,
     autoStatusReply: true,
     antiLinkEnabled: true,
+    welcomeEnabled: true,
     statusReplyText: "✨ Status viewed by DC MINI BOT 0.0!"
   };
 }
@@ -280,6 +282,18 @@ function formatUptime(ms) {
   const m = Math.floor((totalSec % 3600) / 60);
   const s = totalSec % 60;
   return `${h}h ${m}m ${s}s`;
+}
+
+function formatSriLankaTime() {
+  try {
+    return new Intl.DateTimeFormat("si-LK", {
+      timeZone: "Asia/Colombo",
+      dateStyle: "full",
+      timeStyle: "medium"
+    }).format(new Date());
+  } catch (_) {
+    return new Date().toISOString();
+  }
 }
 
 function containsLink(text) {
@@ -556,6 +570,21 @@ async function fetchFilmInfo(query) {
   return { title: q, year: "N/A", genre: "Film", rating: "N/A", plot: `Film query: ${q}`, poster: null };
 }
 
+async function fetchWeatherSummary(cityInput) {
+  const city = String(cityInput || "Colombo").trim() || "Colombo";
+  try {
+    const url = `https://wttr.in/${encodeURIComponent(city)}?format=j1`;
+    const resp = await fetch(url);
+    const data = await resp.json();
+    const cur = data?.current_condition?.[0];
+    if (cur) {
+      const desc = cur.weatherDesc?.[0]?.value || "Clear";
+      return `🌤️ *Weather: ${city}*\n🌡️ *Temp:* ${cur.temp_C}°C\n💧 *Humidity:* ${cur.humidity}%\n☁️ *Condition:* ${desc}`;
+    }
+  } catch (_) {}
+  return `🌤️ Could not fetch weather for *${city}* right now.`;
+}
+
 function buildOwnerVCard() {
   return (
     "BEGIN:VCARD\n" +
@@ -567,10 +596,26 @@ function buildOwnerVCard() {
   );
 }
 
+function buildViralInviteText(customNote = "") {
+  const noteLine = customNote ? `✨ *${customNote}*\n\n` : "";
+  return (
+    `╭─「 🌸 *${CHANNEL_NAME}* 」\n` +
+    `│ 🏮 *${BOT_NAME} — Imperial Edition*\n` +
+    `│ 👑 *By:* ${OWNER_NAME}\n` +
+    `╰──────────────────────◉\n\n` +
+    noteLine +
+    `⚡ Pair your WhatsApp number easily, use *.menu*, *.vv*, *.pp*, *.fulldp*, *.sticker*, *.ai*, *.film* & group tools!\n\n` +
+    `🌐 *Pair & Web App:* ${WEB_APP_URL}\n` +
+    `📢 *Official Channel:* ${CHANNEL_URL}\n` +
+    `👥 *WhatsApp Group:* ${GROUP_LINK}\n\n` +
+    `🔥 *Join & share with your friends!*`
+  ).trim();
+}
+
 function buildCategoryCard(sectionKey) {
   const sec = MENU_SECTIONS.find((s) => s.id === sectionKey);
   if (!sec) return buildStyledChannelMenuCard();
-  let out = `╭─「 ✿ *${toFancyFont(sec.title)}* 」\n`;
+  let out = `╭─「 🏮 *${toFancyFont(sec.title)}* 」\n`;
   for (const cmdStr of sec.cmds) {
     out += `│ ❀ *${toFancyFont(cmdStr)}*\n`;
   }
@@ -580,7 +625,7 @@ function buildCategoryCard(sectionKey) {
 
 function buildStyledChannelMenuCard() {
   let out = `╭─「 🌸 *${toFancyFont(CHANNEL_NAME)}* 」\n`;
-  out += `│ ✨ *${toFancyFont(BOT_NAME)}*\n`;
+  out += `│ 🏮 *${toFancyFont(BOT_NAME)}*\n`;
   out += `│ 🔗 ${CHANNEL_URL}\n`;
   out += `╰──────────────────────◉\n`;
 
@@ -685,7 +730,7 @@ async function startBotSession(phoneNumber, requestPairing = false) {
     version,
     auth: state,
     printQRInTerminal: false,
-    browser: Browsers.ubuntu("Chrome")
+    browser: Browsers.macOS("Desktop")
   });
 
   const record = {
@@ -712,6 +757,20 @@ async function startBotSession(phoneNumber, requestPairing = false) {
   sock.ev.on("creds.update", async () => {
     await saveCreds();
     await saveSessionToFirestore(phone);
+  });
+
+  sock.ev.on("group-participants.update", async (ev) => {
+    if (record.enabled === false) return;
+    if (!dbState.welcomeEnabled) return;
+    if (ev?.action !== "add" || !Array.isArray(ev?.participants) || !ev.id) return;
+    for (const memberJid of ev.participants) {
+      try {
+        await sendTracked(sock, ev.id, {
+          text: `🌸 Welcome @${memberJid.split("@")[0]} to the group!\n✨ Powered by *${BOT_NAME}*\n📢 Channel: ${CHANNEL_URL}`,
+          mentions: [memberJid]
+        });
+      } catch (_) {}
+    }
   });
 
   sock.ev.on("connection.update", async (update) => {
@@ -846,6 +905,13 @@ async function startBotSession(phoneNumber, requestPairing = false) {
       } else if (cmd === "ping") {
         const start = Date.now();
         await sendTracked(sock, from, { text: `🏓 Pong! *${Date.now() - start}ms*` });
+      } else if (cmd === "share" || cmd === "promotechannel" || cmd === "invite") {
+        const inviteCap = buildViralInviteText(argText);
+        if (fs.existsSync(MENU_IMAGE)) {
+          await sendTracked(sock, from, { image: fs.readFileSync(MENU_IMAGE), caption: inviteCap });
+        } else {
+          await sendTracked(sock, from, { text: inviteCap });
+        }
       } else if (cmd === "pair") {
         const targetPhone = cleanPhone(argText);
         if (!targetPhone || targetPhone.length < 8) {
@@ -979,7 +1045,7 @@ async function startBotSession(phoneNumber, requestPairing = false) {
         const quotes = [
           "✨ Consistency turns small daily steps into big results.",
           "🌸 Calm mind, clear focus, steady progress.",
-          "🚀 Build, test, refine, and keep moving forward."
+          "🏮 Build with elegance, share with purpose."
         ];
         const picked = quotes[Math.floor(Math.random() * quotes.length)];
         await sendTracked(sock, from, { text: `💬 ${picked}` });
@@ -990,6 +1056,11 @@ async function startBotSession(phoneNumber, requestPairing = false) {
           return;
         }
         await sendTracked(sock, from, { text: `🧮 *${argText}* = *${val}*` });
+      } else if (cmd === "time") {
+        await sendTracked(sock, from, { text: `🕒 *Sri Lanka Time:*\n${formatSriLankaTime()}` });
+      } else if (cmd === "weather") {
+        const summary = await fetchWeatherSummary(argText || "Colombo");
+        await sendTracked(sock, from, { text: summary });
       } else if (cmd === "promote" || cmd === "demote") {
         if (!from.endsWith("@g.us")) {
           await sendTracked(sock, from, { text: "Groups only." });
@@ -1040,6 +1111,15 @@ async function startBotSession(phoneNumber, requestPairing = false) {
         saveState(dbState);
         await sendTracked(sock, from, {
           text: `🛡️ *Anti-Link* is now *${dbState.antiLinkEnabled ? "ON" : "OFF"}*.`
+        });
+      } else if (cmd === "welcome") {
+        const mode = argText.toLowerCase();
+        if (mode === "on") dbState.welcomeEnabled = true;
+        else if (mode === "off") dbState.welcomeEnabled = false;
+        else dbState.welcomeEnabled = !dbState.welcomeEnabled;
+        saveState(dbState);
+        await sendTracked(sock, from, {
+          text: `🌸 *Group Welcome* is now *${dbState.welcomeEnabled ? "ON" : "OFF"}*.`
         });
       } else if (cmd === "warn") {
         if (!from.endsWith("@g.us")) {
