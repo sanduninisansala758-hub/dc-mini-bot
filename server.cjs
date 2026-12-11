@@ -11,7 +11,9 @@ const {
   DisconnectReason,
   Browsers,
   delay,
-  downloadContentFromMessage
+  downloadContentFromMessage,
+  generateWAMessageFromContent,
+  proto
 } = require("@whiskeysockets/baileys");
 
 const app = express();
@@ -149,18 +151,20 @@ async function restoreSessionsFromFirestore() {
 
 const COMMAND_CATEGORIES = [
   {
-    category: "Core",
+    code: "cat1",
+    category: "CORE & CARDS",
     items: [
-      { cmd: "menu", desc: "Bot menu" },
-      { cmd: "alive", desc: "Status" },
-      { cmd: "ping", desc: "Speed" },
-      { cmd: "owner", desc: "Dev info" },
+      { cmd: "menu", desc: "Carousel menu" },
       { cmd: "winner", desc: "Winner card" },
-      { cmd: "pair", desc: "Pair num" }
+      { cmd: "alive", desc: "Bot status" },
+      { cmd: "ping", desc: "Ping speed" },
+      { cmd: "owner", desc: "Dev info" },
+      { cmd: "pair", desc: "Pair number" }
     ]
   },
   {
-    category: "Download",
+    code: "cat2",
+    category: "DOWNLOAD & MEDIA",
     items: [
       { cmd: "ytmp4", desc: "YT video" },
       { cmd: "song", desc: "Audio DL" },
@@ -176,9 +180,10 @@ const COMMAND_CATEGORIES = [
     ]
   },
   {
-    category: "Fun",
+    code: "cat3",
+    category: "FUN & GAMES",
     items: [
-      { cmd: "score", desc: "Cricket" },
+      { cmd: "score", desc: "Cricket score" },
       { cmd: "ship", desc: "Love %" },
       { cmd: "joke", desc: "Joke" },
       { cmd: "fact", desc: "Fact" },
@@ -191,7 +196,8 @@ const COMMAND_CATEGORIES = [
     ]
   },
   {
-    category: "Channel & Poll",
+    code: "cat4",
+    category: "CHANNEL & POLL",
     items: [
       { cmd: "follow", desc: "Follow ch" },
       { cmd: "react", desc: "Bulk react" },
@@ -199,7 +205,8 @@ const COMMAND_CATEGORIES = [
     ]
   },
   {
-    category: "Tools & AI",
+    code: "cat5",
+    category: "TOOLS & AI",
     items: [
       { cmd: "pp", desc: "Get DP" },
       { cmd: "vv", desc: "View-once" },
@@ -212,7 +219,8 @@ const COMMAND_CATEGORIES = [
     ]
   },
   {
-    category: "Group",
+    code: "cat6",
+    category: "GROUP & FILM",
     items: [
       { cmd: "film", desc: "Film info" },
       { cmd: "tagall", desc: "Tag all" },
@@ -811,19 +819,55 @@ function buildTopBotAndDevHeader() {
   return (
     `🤖 *BOT NAME:* *${BOT_NAME}*\n` +
     `👑 *DEVELOPER:* *${OWNER_NAME}*\n` +
-    `📞 *CONTACT:* +94 76 552 9447`
+    `📞 *CONTACT:* +94 76 552 9447\n` +
+    `🔗 *CHANNEL:* ${CHANNEL_URL}`
   );
 }
 
-function buildChannelCompactMenuCard() {
+function buildSingleStyledCardText(catObj, index, total) {
+  const preview = catObj.items.slice(0, 7);
+  const extra = Math.max(0, catObj.items.length - preview.length);
+  let out = `╭─「 📦 *${catObj.category}* 」\n`;
+  out += `│ 👑 *${BOT_NAME}* | *${OWNER_NAME}*\n`;
+  out += `│ 🔗 ${CHANNEL_URL}\n`;
+  out += `│ 📦 *COMMANDS :* ${catObj.items.length}\n`;
+  out += `│ 🏷️ *CARD :* ${index + 1}/${total}\n`;
+  out += `╰─────────────────◉\n\n`;
+  out += `╭─「 ✨ *COMMANDS* 」\n`;
+  for (const row of preview) {
+    out += `│ ❀ \`.${row.cmd}\` — _${row.desc}_\n`;
+  }
+  if (extra > 0) {
+    out += `│ ➕ *${extra} MORE* ➔ \`.${catObj.code}\`\n`;
+  }
+  out += `╰─────────────────◉\n`;
+  out += `👑 *${CHANNEL_NAME}* • SWIPE ➔\n`;
+  out += `↩️ *OPEN CATEGORY:* \`.${catObj.code}\`\n`;
+  out += `↩️ *ALL COMMANDS:* \`.allcmds\``;
+  return out.trim();
+}
+
+function buildCategoryDetailCard(catObj) {
   let out = `╭━━ *${CHANNEL_NAME}* ━━╮\n`;
-  out += `│ 🌸 *${BOT_NAME}*\n`;
+  out += `│ 📦 *${catObj.category}* (\`.${catObj.code}\`)\n`;
+  out += `│ 🔗 ${CHANNEL_URL}\n`;
+  out += `├──────────────────────\n`;
+  for (const row of catObj.items) {
+    out += `│ ❀ \`.${row.cmd}\` — _${row.desc}_\n`;
+  }
+  out += `╰━━ *${OWNER_NAME}* ━━╯`;
+  return out.trim();
+}
+
+function buildAllCommandsCard() {
+  let out = `╭━━ *${CHANNEL_NAME}* ━━╮\n`;
+  out += `│ 📜 *${BOT_NAME} — ALL COMMANDS*\n`;
   out += `│ 🔗 ${CHANNEL_URL}\n`;
   out += `├──────────────────────\n`;
   for (const cat of COMMAND_CATEGORIES) {
-    out += `│ *${cat.category.toUpperCase()}*\n`;
-    for (const item of cat.items) {
-      out += `│ • \`.${item.cmd}\` _(${item.desc})_\n`;
+    out += `│ *${cat.category}*\n`;
+    for (const row of cat.items) {
+      out += `│ ❀ \`.${row.cmd}\` _(${row.desc})_\n`;
     }
     out += `├──────────────────────\n`;
   }
@@ -850,6 +894,88 @@ async function sendTracked(sock, jid, content) {
     if (botSentIds.size > 1200) botSentIds.delete(botSentIds.values().next().value);
   }
   return sent;
+}
+
+async function sendCarouselMenu(sock, from) {
+  await sendTracked(sock, from, { text: buildTopBotAndDevHeader() });
+  await sendTracked(sock, from, {
+    contacts: { displayName: OWNER_NAME, contacts: [{ vcard: buildOwnerVCard() }] }
+  });
+
+  const hasMenuImg = fs.existsSync(MENU_IMAGE);
+  const imgBuf = hasMenuImg ? fs.readFileSync(MENU_IMAGE) : null;
+
+  try {
+    if (imgBuf && typeof generateWAMessageFromContent === "function" && proto?.Message) {
+      const cards = [];
+      for (let i = 0; i < COMMAND_CATEGORIES.length; i++) {
+        const cat = COMMAND_CATEGORIES[i];
+        const preview = cat.items.slice(0, 7);
+        const extra = Math.max(0, cat.items.length - preview.length);
+        let bodyLines = `📦 COMMANDS : ${cat.items.length}\n🏷️ CARD : ${i + 1}/${COMMAND_CATEGORIES.length}\n🔗 ${CHANNEL_URL}\n\n`;
+        for (const row of preview) bodyLines += `❀ .${row.cmd}\n`;
+        if (extra > 0) bodyLines += `➕ ${extra} MORE ➔ .${cat.code}\n`;
+
+        cards.push({
+          header: proto.Message.InteractiveMessage.Header.create({
+            hasMediaAttachment: true,
+            imageMessage: (await sock.sendMessage(from, { image: imgBuf })).message.imageMessage
+          }),
+          body: proto.Message.InteractiveMessage.Body.create({ text: bodyLines.trim() }),
+          footer: proto.Message.InteractiveMessage.Footer.create({ text: `${CHANNEL_NAME} • SWIPE ➔` }),
+          nativeFlowMessage: proto.Message.InteractiveMessage.NativeFlowMessage.create({
+            buttons: [
+              {
+                name: "quick_reply",
+                buttonParamsJson: JSON.stringify({
+                  display_text: "📂 OPEN CATEGORY",
+                  id: `.${cat.code}`
+                })
+              },
+              {
+                name: "quick_reply",
+                buttonParamsJson: JSON.stringify({
+                  display_text: "📜 ALL COMMANDS",
+                  id: ".allcmds"
+                })
+              }
+            ]
+          })
+        });
+      }
+
+      const carouselMsg = generateWAMessageFromContent(
+        from,
+        {
+          viewOnceMessage: {
+            message: {
+              messageContextInfo: { deviceListMetadata: {}, deviceListMetadataVersion: 2 },
+              interactiveMessage: proto.Message.InteractiveMessage.create({
+                body: proto.Message.InteractiveMessage.Body.create({
+                  text: `╭─「 📦 *${BOT_NAME}* 」\n│ 👑 *${OWNER_NAME}*\n│ 🔗 ${CHANNEL_URL}\n╰─────────────────◉`
+                }),
+                footer: proto.Message.InteractiveMessage.Footer.create({ text: CHANNEL_NAME }),
+                carouselMessage: proto.Message.InteractiveMessage.CarouselMessage.create({ cards })
+              })
+            }
+          }
+        },
+        {}
+      );
+      await sock.relayMessage(from, carouselMsg.message, { messageId: carouselMsg.key.id });
+      return;
+    }
+  } catch (_) {}
+
+  for (let i = 0; i < COMMAND_CATEGORIES.length; i++) {
+    const textCard = buildSingleStyledCardText(COMMAND_CATEGORIES[i], i, COMMAND_CATEGORIES.length);
+    if (imgBuf) {
+      await sendTracked(sock, from, { image: imgBuf, caption: textCard });
+    } else {
+      await sendTracked(sock, from, { text: textCard });
+    }
+    await delay(250);
+  }
 }
 
 async function autoReactToIncomingMsg(sock, chatJid, msg) {
@@ -972,17 +1098,13 @@ async function startBotSession(phoneNumber, requestPairing = false) {
     const cmd = (parts.shift() || "").toLowerCase();
     const argText = parts.join(" ").trim();
 
-    if (cmd === "menu" || cmd === "help") {
-      await sendTracked(sock, from, { text: buildTopBotAndDevHeader() });
-      await sendTracked(sock, from, {
-        contacts: { displayName: OWNER_NAME, contacts: [{ vcard: buildOwnerVCard() }] }
-      });
-      const menuCardText = buildChannelCompactMenuCard();
-      if (fs.existsSync(MENU_IMAGE)) {
-        await sendTracked(sock, from, { image: fs.readFileSync(MENU_IMAGE), caption: menuCardText });
-      } else {
-        await sendTracked(sock, from, { text: menuCardText });
-      }
+    const matchedCat = COMMAND_CATEGORIES.find((c) => c.code === cmd);
+    if (matchedCat) {
+      await sendTracked(sock, from, { text: buildCategoryDetailCard(matchedCat) });
+    } else if (cmd === "allcmds") {
+      await sendTracked(sock, from, { text: buildAllCommandsCard() });
+    } else if (cmd === "menu" || cmd === "help") {
+      await sendCarouselMenu(sock, from);
     } else if (cmd === "winner") {
       await sendTracked(sock, from, {
         text: buildWinnerChannelCard(argText || "Winner announcement")
