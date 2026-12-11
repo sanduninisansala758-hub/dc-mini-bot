@@ -126,6 +126,15 @@ async function saveSessionToFirestore(phone) {
   }
 }
 
+async function deleteSessionFromFirestore(phone) {
+  if (!firestoreDb || !phone) return;
+  try {
+    await firestoreDb.collection(SESSION_COLLECTION).doc(phone).delete();
+  } catch (e) {
+    console.error(`Firestore delete error (${phone}):`, e.message);
+  }
+}
+
 async function restoreSessionsFromFirestore() {
   if (!firestoreDb) return [];
   const restoredPhones = [];
@@ -223,7 +232,12 @@ const botSentIds = new Set();
 const recentViewOnceByChat = new Map();
 const recentPollByChat = new Map();
 
-const cleanPhone = (num) => String(num || "").replace(/\D/g, "");
+const cleanPhone = (num) => {
+  let d = String(num || "").replace(/\D/g, "");
+  if (d.length === 11 && d.startsWith("094")) d = d.slice(1);
+  else if (d.length === 10 && d.startsWith("0")) d = `94${d.slice(1)}`;
+  return d;
+};
 
 function getConnectedSockets() {
   const list = [];
@@ -721,16 +735,22 @@ function serializeSessionsStatus() {
   ]);
   const list = [];
   for (const ph of phones) {
-    const rec = activeSessions.get(ph);
-    const meta = dbState.sessionsMeta?.[ph] || {};
+    const clean = cleanPhone(ph);
+    if (!clean) continue;
+    const rec = activeSessions.get(clean);
+    const meta = dbState.sessionsMeta?.[ph] || dbState.sessionsMeta?.[clean] || {};
     const enabled = rec ? rec.enabled !== false : meta.enabled !== false;
     const status = !enabled ? "off" : rec?.status || "offline";
     const onlineSince =
       enabled && status === "connected" ? rec?.onlineSince || meta.onlineSince || Date.now() : null;
+    const reason = !enabled
+      ? "Turned OFF"
+      : rec?.lastReason || meta.lastReason || (status === "connected" ? "Active session" : "Not linked or disconnected");
     list.push({
-      phone: ph,
+      phone: clean,
       enabled,
       status,
+      reason,
       onlineSince,
       updatedAt: rec?.updatedAt || meta.updatedAt || Date.now()
     });
@@ -738,27 +758,44 @@ function serializeSessionsStatus() {
   return list.sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
-async function stopBotSession(phoneNumber) {
+async function stopBotSession(phoneNumber, reason = "Turned OFF") {
   const phone = cleanPhone(phoneNumber);
   const rec = activeSessions.get(phone);
   if (rec) {
     rec.enabled = false;
     rec.status = "off";
+    rec.lastReason = reason;
     rec.onlineSince = null;
     rec.updatedAt = Date.now();
     try {
-      rec.sock?.end?.(new Error("Stopped by user"));
+      rec.sock?.end?.(new Error(reason));
     } catch (_) {}
   }
   dbState.sessionsMeta[phone] = {
     ...(dbState.sessionsMeta[phone] || {}),
     phone,
     enabled: false,
+    lastReason: reason,
     onlineSince: null,
     updatedAt: Date.now()
   };
   saveState(dbState);
-  return { phone, enabled: false, status: "off", onlineSince: null };
+  return { phone, enabled: false, status: "off", reason, onlineSince: null };
+}
+
+async function removeBotSession(phoneNumber) {
+  const phone = cleanPhone(phoneNumber);
+  await stopBotSession(phone, "Removed");
+  activeSessions.delete(phone);
+  delete dbState.sessionsMeta[phone];
+  delete dbState.sessionsMeta[`0${phone}`];
+  saveState(dbState);
+
+  const dirPath = path.join(SESSIONS_ROOT, phone);
+  if (fs.existsSync(dirPath)) {
+    fs.rmSync(dirPath, { recursive: true, force: true });
+  }
+  await deleteSessionFromFirestore(phone);
 }
 
 async function startBotSession(phoneNumber, requestPairing = false) {
@@ -787,6 +824,7 @@ async function startBotSession(phoneNumber, requestPairing = false) {
     phone,
     enabled: true,
     status: existing.status === "connected" ? "connected" : "starting",
+    lastReason: requestPairing ? "Waiting for link code entry" : "Connecting...",
     pairingCode: existing.pairingCode || null,
     onlineSince: existing.onlineSince || null,
     updatedAt: Date.now(),
@@ -797,6 +835,7 @@ async function startBotSession(phoneNumber, requestPairing = false) {
     ...(dbState.sessionsMeta[phone] || {}),
     phone,
     enabled: true,
+    lastReason: record.lastReason,
     updatedAt: Date.now()
   };
   saveState(dbState);
@@ -811,6 +850,7 @@ async function startBotSession(phoneNumber, requestPairing = false) {
     const { connection, lastDisconnect } = update;
     if (connection === "open") {
       record.status = "connected";
+      record.lastReason = "Connected & active";
       record.pairingCode = null;
       if (!record.onlineSince) record.onlineSince = Date.now();
       record.updatedAt = Date.now();
@@ -818,6 +858,7 @@ async function startBotSession(phoneNumber, requestPairing = false) {
         ...(dbState.sessionsMeta[phone] || {}),
         phone,
         enabled: true,
+        lastReason: record.lastReason,
         onlineSince: record.onlineSince,
         updatedAt: Date.now()
       };
@@ -833,13 +874,27 @@ async function startBotSession(phoneNumber, requestPairing = false) {
     } else if (connection === "close") {
       if (record.enabled === false) {
         record.status = "off";
+        record.lastReason = "Turned OFF";
         record.onlineSince = null;
         return;
       }
       const code = lastDisconnect?.error?.output?.statusCode;
       record.status = "disconnected";
+      record.lastReason =
+        code === DisconnectReason.loggedOut
+          ? "Logged out (401) — re-pair needed"
+          : `Closed (${code || "network"})`;
       record.onlineSince = null;
       record.updatedAt = Date.now();
+      dbState.sessionsMeta[phone] = {
+        ...(dbState.sessionsMeta[phone] || {}),
+        phone,
+        enabled: true,
+        lastReason: record.lastReason,
+        onlineSince: null,
+        updatedAt: Date.now()
+      };
+      saveState(dbState);
       if (code !== DisconnectReason.loggedOut) {
         await delay(3000);
         if (record.enabled !== false) {
@@ -1057,6 +1112,7 @@ async function startBotSession(phoneNumber, requestPairing = false) {
     const formattedCode = rawCode?.match(/.{1,4}/g)?.join("-") || rawCode;
     record.pairingCode = formattedCode;
     record.status = "pairing";
+    record.lastReason = "Enter code in WhatsApp Linked Devices";
     record.updatedAt = Date.now();
   }
 
@@ -1082,11 +1138,21 @@ app.post("/api/session/toggle", async (req, res) => {
     if (enabled) {
       await startBotSession(phone, false);
     } else {
-      await stopBotSession(phone);
+      await stopBotSession(phone, "Turned OFF");
     }
     res.json({ ok: true, sessions: serializeSessionsStatus() });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message || "Toggle failed" });
+  }
+});
+app.delete("/api/session/:phone", async (req, res) => {
+  try {
+    const phone = cleanPhone(req.params?.phone);
+    if (!phone || phone.length < 8) return res.status(400).json({ ok: false, error: "Invalid phone" });
+    await removeBotSession(phone);
+    res.json({ ok: true, sessions: serializeSessionsStatus() });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message || "Remove failed" });
   }
 });
 app.post("/api/pair", async (req, res) => {

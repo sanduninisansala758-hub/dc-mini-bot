@@ -195,16 +195,16 @@
       border: 1px solid var(--border);
       border-radius: 18px;
       padding: 16px;
-      max-width: 680px;
+      max-width: 720px;
       backdrop-filter: blur(10px);
       margin-bottom: 14px;
     }
     .btn {
       font-family: "Cinzel", serif;
-      font-size: 0.76rem;
+      font-size: 0.74rem;
       font-weight: 700;
-      padding: 11px 15px;
-      border-radius: 12px;
+      padding: 10px 13px;
+      border-radius: 11px;
       border: none;
       cursor: pointer;
     }
@@ -212,6 +212,7 @@
     .btn-copy { background: rgba(103, 232, 249, 0.16); color: var(--cyan); border: 1px solid rgba(103, 232, 249, 0.38); }
     .btn-on { background: rgba(74, 222, 128, 0.2); color: var(--emerald); border: 1px solid rgba(74, 222, 128, 0.45); }
     .btn-off { background: rgba(248, 113, 113, 0.2); color: var(--danger); border: 1px solid rgba(248, 113, 113, 0.45); }
+    .btn-rm { background: rgba(148, 163, 184, 0.14); color: #e2e8f0; border: 1px solid rgba(148, 163, 184, 0.35); }
     .code-out { font-family: "JetBrains Mono", monospace; font-size: 1.5rem; letter-spacing: 0.14em; color: var(--emerald); margin: 12px 0; }
 
     .paired-list { display: grid; gap: 10px; margin-top: 12px; }
@@ -227,9 +228,11 @@
       padding: 12px 14px;
     }
     .paired-num { font-family: "JetBrains Mono", monospace; font-size: 0.92rem; font-weight: 700; color: #fff; }
-    .paired-meta { font-family: "JetBrains Mono", monospace; font-size: 0.76rem; color: var(--muted); margin-top: 4px; }
+    .paired-meta { font-family: "JetBrains Mono", monospace; font-size: 0.74rem; color: var(--muted); margin-top: 4px; }
+    .paired-reason { font-family: "JetBrains Mono", monospace; font-size: 0.7rem; color: #fca5a5; margin-top: 2px; }
     .timer-badge { color: var(--emerald); font-weight: 700; }
     .off-badge { color: var(--danger); font-weight: 700; }
+    .action-group { display: flex; gap: 6px; flex-wrap: wrap; }
 
     .profiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(265px, 1fr)); gap: 14px; }
     .profile-card {
@@ -307,8 +310,8 @@
       </div>
 
       <div class="box-card">
-        <h2 style="font-family:Cinzel,serif;font-size:1rem;color:var(--cyan);margin-bottom:6px;">PAIRED NUMBERS &amp; LIVE UPTIME</h2>
-        <p style="color:var(--muted);">Toggle ON/OFF anytime without re-pairing. Online timer shows how long each account stays online.</p>
+        <h2 style="font-family:Cinzel,serif;font-size:1rem;color:var(--cyan);margin-bottom:6px;">PAIRED NUMBERS, LIVE UPTIME &amp; REMOVE</h2>
+        <p style="color:var(--muted);">Toggle ON/OFF without re-pairing, see disconnect reason, or REMOVE unused numbers.</p>
         <div id="pairedList" class="paired-list"></div>
       </div>
     </main>
@@ -409,17 +412,26 @@
           : isOn
             ? `<span style="color:var(--gold);font-weight:700;">${String(s.status || "STARTING").toUpperCase()}</span>`
             : `<span class="off-badge">OFF</span>`;
+        const reasonLine = !isOnline && s.reason ? `<div class="paired-reason">${s.reason}</div>` : "";
         return `
           <div class="paired-item">
             <div>
               <div class="paired-num">+${s.phone}</div>
               <div class="paired-meta">Timer: ${timerText}</div>
+              ${reasonLine}
             </div>
-            <button
-              class="btn ${isOn ? "btn-off" : "btn-on"}"
-              type="button"
-              onclick="toggleSession('${s.phone}', ${!isOn})"
-            >${isOn ? "TURN OFF" : "TURN ON"}</button>
+            <div class="action-group">
+              <button
+                class="btn ${isOn ? "btn-off" : "btn-on"}"
+                type="button"
+                onclick="toggleSession('${s.phone}', ${!isOn})"
+              >${isOn ? "TURN OFF" : "TURN ON"}</button>
+              <button
+                class="btn btn-rm"
+                type="button"
+                onclick="removeSession('${s.phone}')"
+              >REMOVE</button>
+            </div>
           </div>
         `;
       }).join("");
@@ -442,6 +454,19 @@
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ phone, enabled })
+        });
+        const data = await res.json();
+        if (data?.ok && Array.isArray(data.sessions)) {
+          pairedSessions = data.sessions;
+          renderPairedSessions();
+        }
+      } catch (_) {}
+    }
+
+    async function removeSession(phone) {
+      try {
+        const res = await fetch(`${API_BASE}/api/session/${encodeURIComponent(phone)}`, {
+          method: "DELETE"
         });
         const data = await res.json();
         if (data?.ok && Array.isArray(data.sessions)) {
