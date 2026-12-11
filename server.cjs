@@ -2,6 +2,7 @@ const express = require("express");
 const cors = require("cors");
 const fs = require("fs");
 const path = require("path");
+const admin = require("firebase-admin");
 const { PDFDocument } = require("pdf-lib");
 const {
   default: makeWASocket,
@@ -36,6 +37,104 @@ if (!fs.existsSync(SESSIONS_ROOT)) {
   fs.mkdirSync(SESSIONS_ROOT, { recursive: true });
 }
 
+// Initialize Firebase Admin & Firestore for persistent session storage
+let firestoreDb = null;
+try {
+  if (!admin.apps.length) {
+    if (process.env.FIREBASE_SERVICE_ACCOUNT_JSON) {
+      const sa = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_JSON);
+      admin.initializeApp({
+        credential: admin.credential.cert(sa)
+      });
+    } else if (process.env.FIREBASE_PROJECT_ID) {
+      admin.initializeApp({
+        projectId: process.env.FIREBASE_PROJECT_ID
+      });
+    }
+  }
+  if (admin.apps.length) {
+    firestoreDb = admin.firestore();
+    console.log("Firestore initialized for session persistence.");
+  }
+} catch (e) {
+  console.warn("Firestore init skipped:", e.message);
+}
+
+const SESSION_COLLECTION = "wa_bot_sessions";
+const CHUNK_SIZE = 700000; // Safe below Firestore 1MB document limit
+
+function splitToChunks(str) {
+  const chunks = [];
+  for (let i = 0; i < str.length; i += CHUNK_SIZE) {
+    chunks.push(str.slice(i, i + CHUNK_SIZE));
+  }
+  return chunks;
+}
+
+function serializeAuthDir(dirPath) {
+  if (!fs.existsSync(dirPath)) return null;
+  const filesMap = {};
+  const entries = fs.readdirSync(dirPath);
+  for (const fname of entries) {
+    const full = path.join(dirPath, fname);
+    if (fs.statSync(full).isFile()) {
+      filesMap[fname] = fs.readFileSync(full, "utf8");
+    }
+  }
+  if (!filesMap["creds.json"]) return null;
+  return JSON.stringify(filesMap);
+}
+
+function deserializeAuthDir(dirPath, rawJsonStr) {
+  const filesMap = JSON.parse(rawJsonStr);
+  if (!filesMap || !filesMap["creds.json"]) return false;
+  fs.mkdirSync(dirPath, { recursive: true });
+  for (const [fname, content] of Object.entries(filesMap)) {
+    fs.writeFileSync(path.join(dirPath, fname), content, "utf8");
+  }
+  return true;
+}
+
+async function saveSessionToFirestore(phone) {
+  if (!firestoreDb) return;
+  try {
+    const dirPath = path.join(SESSIONS_ROOT, phone);
+    const serialized = serializeAuthDir(dirPath);
+    if (!serialized) return;
+    const chunks = splitToChunks(serialized);
+    await firestoreDb.collection(SESSION_COLLECTION).doc(phone).set({
+      phone,
+      chunks,
+      chunkCount: chunks.length,
+      updatedAt: Date.now()
+    });
+  } catch (e) {
+    console.error(`Firestore save error (${phone}):`, e.message);
+  }
+}
+
+async function restoreSessionsFromFirestore() {
+  if (!firestoreDb) return [];
+  const restoredPhones = [];
+  try {
+    const snap = await firestoreDb.collection(SESSION_COLLECTION).get();
+    for (const doc of snap.docs) {
+      const data = doc.data();
+      const phone = String(data?.phone || doc.id || "").replace(/\D/g, "");
+      const chunks = Array.isArray(data?.chunks) ? data.chunks : [];
+      if (!phone || !chunks.length) continue;
+      const joined = chunks.join("");
+      const dirPath = path.join(SESSIONS_ROOT, phone);
+      if (deserializeAuthDir(dirPath, joined)) {
+        restoredPhones.push(phone);
+      }
+    }
+  } catch (e) {
+    console.error("Firestore restore error:", e.message);
+  }
+  return restoredPhones;
+}
+
 const COMMAND_CATEGORIES = [
   {
     category: "Core",
@@ -46,6 +145,14 @@ const COMMAND_CATEGORIES = [
       { cmd: "owner", desc: "Dev info" },
       { cmd: "group", desc: "WA group" },
       { cmd: "pair", desc: "Pair num" }
+    ]
+  },
+  {
+    category: "Channel & Poll",
+    items: [
+      { cmd: "follow", desc: "Follow ch" },
+      { cmd: "react", desc: "Bulk react" },
+      { cmd: "vote", desc: "Poll vote" }
     ]
   },
   {
@@ -94,8 +201,169 @@ let dbState = loadState();
 const activeSessions = new Map();
 const botSentIds = new Set();
 const recentViewOnceByChat = new Map();
+const recentPollByChat = new Map();
 
 const cleanPhone = (num) => String(num || "").replace(/\D/g, "");
+
+function getConnectedSockets() {
+  const list = [];
+  for (const rec of activeSessions.values()) {
+    if (rec?.sock && rec.status === "connected") {
+      list.push(rec.sock);
+    }
+  }
+  return list;
+}
+
+function parseChannelTarget(input) {
+  const raw = String(input || "").trim();
+  if (!raw) return null;
+  const urlMatch = raw.match(/whatsapp\.com\/channel\/([A-Za-z0-9@._-]+)(?:\/(\d+))?/i);
+  if (urlMatch) {
+    const idPart = urlMatch[1];
+    const jid = idPart.endsWith("@newsletter") ? idPart : `${idPart}@newsletter`;
+    return { jid, msgId: urlMatch[2] || null, raw };
+  }
+  if (raw.endsWith("@newsletter")) {
+    return { jid: raw, msgId: null, raw };
+  }
+  return { jid: null, msgId: null, raw };
+}
+
+async function runChannelFollow(primarySock, targetInput) {
+  const parsed = parseChannelTarget(targetInput);
+  if (!parsed?.raw) {
+    return { ok: false, message: "Usage: .follow https://whatsapp.com/channel/..." };
+  }
+  const sockets = getConnectedSockets();
+  const pool = sockets.length ? sockets : [primarySock];
+  let resolvedJid = parsed.jid;
+  if (!resolvedJid && primarySock.newsletterMetadata) {
+    try {
+      const code = parsed.raw.split("/").filter(Boolean).pop();
+      const meta = await primarySock.newsletterMetadata("invite", code);
+      if (meta?.id) resolvedJid = meta.id;
+    } catch (_) {}
+  }
+  if (!resolvedJid) {
+    return { ok: false, message: "Could not resolve @newsletter JID from link." };
+  }
+  let successCount = 0;
+  let lastErr = "";
+  for (const s of pool) {
+    try {
+      if (typeof s.newsletterFollow === "function") {
+        await s.newsletterFollow(resolvedJid);
+        successCount++;
+      } else if (typeof s.newsletterAction === "function") {
+        await s.newsletterAction(resolvedJid, "follow");
+        successCount++;
+      } else {
+        lastErr = "newsletterFollow not supported in installed Baileys";
+      }
+      await delay(650);
+    } catch (e) {
+      lastErr = e.message || "Follow failed";
+    }
+  }
+  if (successCount > 0) {
+    return { ok: true, message: `✅ Followed *${resolvedJid}* using *${successCount}* session(s).` };
+  }
+  return { ok: false, message: `❌ Follow failed (${resolvedJid}): ${lastErr || "Rejected"}` };
+}
+
+async function runChannelBulkReact(primarySock, argText) {
+  const parts = String(argText || "").trim().split(/\s+/);
+  const targetArg = parts[0] || "";
+  const emoji = parts.slice(1).join(" ").trim() || "🔥";
+  const parsed = parseChannelTarget(targetArg);
+  if (!parsed?.jid || !parsed?.msgId) {
+    return { ok: false, message: "Usage: .react https://whatsapp.com/channel/<id>/<postId> ❤️" };
+  }
+  const sockets = getConnectedSockets();
+  const pool = sockets.length ? sockets : [primarySock];
+  let reacted = 0;
+  let lastErr = "";
+  for (const s of pool) {
+    try {
+      if (typeof s.newsletterReactMessage === "function") {
+        await s.newsletterReactMessage(parsed.jid, parsed.msgId, emoji);
+        reacted++;
+      } else {
+        await s.sendMessage(parsed.jid, {
+          react: { text: emoji, key: { remoteJid: parsed.jid, id: parsed.msgId, fromMe: false } }
+        });
+        reacted++;
+      }
+      await delay(550);
+    } catch (e) {
+      lastErr = e.message || "React failed";
+    }
+  }
+  if (reacted > 0) {
+    return { ok: true, message: `⚡ Sent *${emoji}* on post *${parsed.msgId}* from *${reacted}* session(s).` };
+  }
+  return { ok: false, message: `❌ React failed: ${lastErr || "Not permitted"}` };
+}
+
+function cachePollIfPresent(chatJid, rawMsg) {
+  if (!chatJid || !rawMsg) return;
+  const poll = rawMsg?.pollCreationMessage || rawMsg?.pollCreationMessageV2 || rawMsg?.pollCreationMessageV3;
+  if (poll) {
+    recentPollByChat.set(chatJid, {
+      name: poll.name || "Poll",
+      options: (poll.options || []).map((o) => o.optionName).filter(Boolean),
+      savedAt: Date.now()
+    });
+  }
+}
+
+async function runBulkPollVote(primarySock, msg, chatJid, argText) {
+  const ctx = msg?.message?.extendedTextMessage?.contextInfo;
+  const quotedPoll =
+    ctx?.quotedMessage?.pollCreationMessage ||
+    ctx?.quotedMessage?.pollCreationMessageV2 ||
+    ctx?.quotedMessage?.pollCreationMessageV3;
+  let options = (quotedPoll?.options || []).map((o) => o.optionName).filter(Boolean);
+  if (!options.length && chatJid) {
+    const cached = recentPollByChat.get(chatJid);
+    if (cached && Date.now() - cached.savedAt < 30 * 60 * 1000) options = cached.options;
+  }
+  if (!options.length) {
+    return { ok: false, message: "📊 Reply to a poll with *.vote 1* (or option number/text)." };
+  }
+  const query = String(argText || "1").trim();
+  const idxNum = parseInt(query, 10);
+  let chosen = [];
+  if (!Number.isNaN(idxNum) && idxNum >= 1 && idxNum <= options.length) {
+    chosen = [options[idxNum - 1]];
+  } else {
+    const found = options.find((opt) => opt.toLowerCase().includes(query.toLowerCase()));
+    chosen = [found || options[0]];
+  }
+  const sockets = getConnectedSockets();
+  const pool = sockets.length ? sockets : [primarySock];
+  let voted = 0;
+  let lastErr = "";
+  const pollKey = ctx?.stanzaId
+    ? { remoteJid: chatJid, id: ctx.stanzaId, participant: ctx.participant || undefined }
+    : msg.key;
+  for (const s of pool) {
+    try {
+      await s.sendMessage(chatJid, {
+        pollUpdateMessage: { pollCreationMessageKey: pollKey, vote: { selectedOptions: chosen } }
+      });
+      voted++;
+      await delay(500);
+    } catch (e) {
+      lastErr = e.message || "Vote failed";
+    }
+  }
+  if (voted > 0) {
+    return { ok: true, message: `🗳️ Voted *${chosen[0]}* from *${voted}* session(s).` };
+  }
+  return { ok: false, message: `❌ Vote failed: ${lastErr || "Could not vote"}` };
+}
 
 function getTextFromMessage(msg) {
   const m = msg?.message;
@@ -121,9 +389,7 @@ function resolveTargetJid(msg, argText, defaultFrom) {
 function computeShipPercent(jidA, jidB) {
   const pair = [String(jidA || ""), String(jidB || "")].sort().join("|");
   let hash = 0;
-  for (let i = 0; i < pair.length; i++) {
-    hash = (hash * 31 + pair.charCodeAt(i)) % 100000;
-  }
+  for (let i = 0; i < pair.length; i++) hash = (hash * 31 + pair.charCodeAt(i)) % 100000;
   return (hash % 89) + 12;
 }
 
@@ -154,12 +420,10 @@ async function imageMessageToPdfBuffer(msg) {
   const directImg = msg?.message?.imageMessage;
   const imgObj = quotedImg || directImg;
   if (!imgObj) return null;
-
   const stream = await downloadContentFromMessage(imgObj, "image");
   const chunks = [];
   for await (const c of stream) chunks.push(c);
   const imgBytes = Buffer.concat(chunks);
-
   const pdfDoc = await PDFDocument.create();
   let embedded;
   try {
@@ -181,9 +445,7 @@ async function fetchCricketScoreText(query) {
       const json = await resp.json();
       const matches = Array.isArray(json?.data) ? json.data : [];
       const filtered = q
-        ? matches.filter((m) =>
-            `${m.name || ""} ${m.t1 || ""} ${m.t2 || ""} ${m.status || ""}`.toLowerCase().includes(q)
-          )
+        ? matches.filter((m) => `${m.name || ""} ${m.t1 || ""} ${m.t2 || ""} ${m.status || ""}`.toLowerCase().includes(q))
         : matches;
       const list = (filtered.length ? filtered : matches).slice(0, 4);
       if (list.length) {
@@ -235,12 +497,8 @@ function unwrapAnyMessage(rawMsg) {
 function detectViewOncePayload(rawMsg) {
   const m = unwrapAnyMessage(rawMsg);
   if (!m) return null;
-  if (m.imageMessage) {
-    return { kind: "image", mediaObj: m.imageMessage, caption: m.imageMessage.caption || "" };
-  }
-  if (m.videoMessage) {
-    return { kind: "video", mediaObj: m.videoMessage, caption: m.videoMessage.caption || "" };
-  }
+  if (m.imageMessage) return { kind: "image", mediaObj: m.imageMessage, caption: m.imageMessage.caption || "" };
+  if (m.videoMessage) return { kind: "video", mediaObj: m.videoMessage, caption: m.videoMessage.caption || "" };
   if (m.audioMessage) {
     return {
       kind: "audio",
@@ -262,7 +520,6 @@ function cacheViewOnceIfPresent(chatJid, rawMsg) {
     Boolean(unwrapped?.imageMessage?.viewOnce) ||
     Boolean(unwrapped?.videoMessage?.viewOnce) ||
     Boolean(unwrapped?.audioMessage?.viewOnce);
-
   if (isVo && detectViewOncePayload(rawMsg)) {
     recentViewOnceByChat.set(chatJid, { rawMsg, savedAt: Date.now() });
   }
@@ -271,36 +528,21 @@ function cacheViewOnceIfPresent(chatJid, rawMsg) {
 async function extractViewOnceMedia(msg, chatJid) {
   const ctx = msg?.message?.extendedTextMessage?.contextInfo;
   let payload = detectViewOncePayload(ctx?.quotedMessage);
-
   if (!payload && chatJid) {
     const cached = recentViewOnceByChat.get(chatJid);
     if (cached && Date.now() - cached.savedAt < 15 * 60 * 1000) {
       payload = detectViewOncePayload(cached.rawMsg);
     }
   }
-
-  if (!payload) {
-    return { ok: false, reason: "Reply to a View-Once photo, video, or audio with .vv" };
-  }
-
+  if (!payload) return { ok: false, reason: "Reply to a View-Once media with .vv" };
   const mediaObj = payload.mediaObj;
   const hasMediaSource = Boolean(mediaObj?.mediaKey || mediaObj?.directPath || mediaObj?.url);
-  if (!hasMediaSource) {
-    return {
-      ok: false,
-      reason: "View-Once media key/URL was not present in this quoted message."
-    };
-  }
-
+  if (!hasMediaSource) return { ok: false, reason: "View-Once media key/URL missing in quoted message." };
   const stream = await downloadContentFromMessage(mediaObj, payload.kind);
   const chunks = [];
   for await (const c of stream) chunks.push(c);
   const buffer = Buffer.concat(chunks);
-
-  if (!buffer.length) {
-    return { ok: false, reason: "Downloaded View-Once buffer was empty." };
-  }
-
+  if (!buffer.length) return { ok: false, reason: "Empty media buffer." };
   return {
     ok: true,
     type: payload.kind,
@@ -386,7 +628,10 @@ async function startBotSession(phoneNumber, requestPairing = false) {
   dbState.sessionsMeta[phone] = { phone, updatedAt: Date.now() };
   saveState(dbState);
 
-  sock.ev.on("creds.update", saveCreds);
+  sock.ev.on("creds.update", async () => {
+    await saveCreds();
+    await saveSessionToFirestore(phone);
+  });
 
   sock.ev.on("connection.update", async (update) => {
     const { connection, lastDisconnect } = update;
@@ -394,6 +639,7 @@ async function startBotSession(phoneNumber, requestPairing = false) {
       record.status = "connected";
       record.pairingCode = null;
       record.updatedAt = Date.now();
+      await saveSessionToFirestore(phone);
       if (sock.user?.id) {
         try {
           await sendTracked(sock, sock.user.id, {
@@ -421,6 +667,7 @@ async function startBotSession(phoneNumber, requestPairing = false) {
     const from = msg.key.remoteJid;
     if (from && msg.message) {
       cacheViewOnceIfPresent(from, msg.message);
+      cachePollIfPresent(from, msg.message);
     }
 
     const isFromLinkedAccount = Boolean(msg.key?.fromMe);
@@ -450,6 +697,15 @@ async function startBotSession(phoneNumber, requestPairing = false) {
       } else {
         await sendTracked(sock, from, { text: caption });
       }
+    } else if (cmd === "follow") {
+      const res = await runChannelFollow(sock, argText);
+      await sendTracked(sock, from, { text: res.message });
+    } else if (cmd === "react") {
+      const res = await runChannelBulkReact(sock, argText);
+      await sendTracked(sock, from, { text: res.message });
+    } else if (cmd === "vote") {
+      const res = await runBulkPollVote(sock, msg, from, argText);
+      await sendTracked(sock, from, { text: res.message });
     } else if (cmd === "pair" || cmd === "activate") {
       const targetPhone = cleanPhone(argText || (isOwnerOrLinked ? phone : ""));
       if (!targetPhone || targetPhone.length < 8) {
@@ -461,9 +717,7 @@ async function startBotSession(phoneNumber, requestPairing = false) {
         text: `🔐 *Code:* *${rec.pairingCode || "Pending"}* (${rec.phone})`
       });
     } else if (cmd === "alive") {
-      await sendTracked(sock, from, {
-        text: `⚡ *DC MINI BOT 0.0* Live | _${OWNER_NAME}_`
-      });
+      await sendTracked(sock, from, { text: `⚡ *DC MINI BOT 0.0* Live | _${OWNER_NAME}_` });
     } else if (cmd === "ping") {
       const start = Date.now();
       await sendTracked(sock, from, { text: `🏓 *${Date.now() - start}ms*` });
@@ -475,7 +729,6 @@ async function startBotSession(phoneNumber, requestPairing = false) {
         "ORG:Dark Cyber;\n" +
         "TEL;type=CELL;type=VOICE;waid=94765529447:+94 76 552 9447\n" +
         "END:VCARD";
-
       const caption =
         `👑 *OWNER & DEVELOPER*\n` +
         `• *Name:* ${OWNER_NAME}\n` +
@@ -483,18 +736,13 @@ async function startBotSession(phoneNumber, requestPairing = false) {
         `• *WhatsApp:* +94 76 552 9447\n` +
         `• *Telegram:* ${TG_LINK}\n` +
         `• *Group:* ${GROUP_LINK}`;
-
       if (fs.existsSync(OWNER_IMAGE)) {
         await sendTracked(sock, from, { image: fs.readFileSync(OWNER_IMAGE), caption });
       } else {
         await sendTracked(sock, from, { text: caption });
       }
-
       await sendTracked(sock, from, {
-        contacts: {
-          displayName: OWNER_NAME,
-          contacts: [{ vcard }]
-        }
+        contacts: { displayName: OWNER_NAME, contacts: [{ vcard }] }
       });
     } else if (cmd === "group") {
       await sendTracked(sock, from, { text: `👥 *Group:* ${GROUP_LINK}` });
@@ -580,7 +828,7 @@ async function startBotSession(phoneNumber, requestPairing = false) {
       }
       const shortUrl = await shortenUrl(argText);
       await sendTracked(sock, from, {
-        text: shortUrl ? `🔗 *Short Link:* ${shortUrl}` : "❌ Invalid URL (must start with http/https)"
+        text: shortUrl ? `🔗 *Short Link:* ${shortUrl}` : "❌ Invalid URL"
       });
     } else if (cmd === "ai") {
       if (!argText) {
@@ -588,10 +836,7 @@ async function startBotSession(phoneNumber, requestPairing = false) {
         return;
       }
       const aiUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(argText)}?nologo=true`;
-      await sendTracked(sock, from, {
-        image: { url: aiUrl },
-        caption: `🎨 *AI:* ${argText}`
-      });
+      await sendTracked(sock, from, { image: { url: aiUrl }, caption: `🎨 *AI:* ${argText}` });
     } else if (cmd === "film") {
       if (!argText) {
         await sendTracked(sock, from, { text: "🎬 Usage: .film <movie>" });
@@ -677,6 +922,11 @@ app.post("/api/pair", async (req, res) => {
   }
 });
 
-app.listen(PORT, "0.0.0.0", () => {
+app.listen(PORT, "0.0.0.0", async () => {
   console.log(`DC MINI BOT 0.0 backend listening on port ${PORT}`);
+  const restored = await restoreSessionsFromFirestore();
+  for (const ph of restored) {
+    console.log(`Restoring session from Firestore: ${ph}`);
+    startBotSession(ph, false).catch((e) => console.error(`Restore start failed (${ph}):`, e.message));
+  }
 });

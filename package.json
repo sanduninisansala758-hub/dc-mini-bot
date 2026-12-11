@@ -1,6 +1,6 @@
 {
   "name": "dc-mini-bot",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "DC MINI BOT 0.0 by Cyber Dilishan (D. C. Dilah)",
   "type": "commonjs",
   "main": "server.cjs",
@@ -11,6 +11,7 @@
     "@whiskeysockets/baileys": "latest",
     "cors": "^2.8.5",
     "express": "^4.19.2",
+    "firebase-admin": "^12.6.0",
     "pdf-lib": "^1.17.1"
   }
 }
