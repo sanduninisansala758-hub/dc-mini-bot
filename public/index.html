@@ -12,13 +12,14 @@
   <style>
     :root {
       --bg: #090512;
-      --card: rgba(20, 12, 34, 0.84);
+      --card: rgba(20, 12, 34, 0.85);
       --border: rgba(251, 113, 133, 0.34);
       --blossom: #fda4af;
       --rose: #fb7185;
       --gold: #fcd34d;
       --cyan: #67e8f9;
       --emerald: #4ade80;
+      --danger: #f87171;
       --text: #fff1f2;
       --muted: #cbd5e1;
     }
@@ -60,11 +61,24 @@
       background: linear-gradient(125deg, #2d1247, #4a154b, #14223d);
       overflow: hidden;
     }
-    .banner-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .banner-wrap img {
+      width: 118%;
+      height: 100%;
+      max-width: none;
+      object-fit: cover;
+      display: block;
+      animation: bannerPan 12s ease-in-out infinite alternate;
+      will-change: transform;
+    }
+    @keyframes bannerPan {
+      0% { transform: translateX(0%); }
+      100% { transform: translateX(-15%); }
+    }
     .banner-shade {
       position: absolute;
       inset: 0;
       background: linear-gradient(180deg, rgba(9, 5, 18, 0.12) 0%, rgba(9, 5, 18, 0.85) 100%);
+      pointer-events: none;
     }
     .hero-content { padding: 14px 16px 18px; }
     .pill {
@@ -181,21 +195,41 @@
       border: 1px solid var(--border);
       border-radius: 18px;
       padding: 16px;
-      max-width: 580px;
+      max-width: 680px;
       backdrop-filter: blur(10px);
+      margin-bottom: 14px;
     }
     .btn {
       font-family: "Cinzel", serif;
-      font-size: 0.78rem;
+      font-size: 0.76rem;
       font-weight: 700;
-      padding: 12px 16px;
+      padding: 11px 15px;
       border-radius: 12px;
       border: none;
       cursor: pointer;
     }
     .btn-grad { background: linear-gradient(90deg, #fb7185, #a855f7); color: #fff; }
     .btn-copy { background: rgba(103, 232, 249, 0.16); color: var(--cyan); border: 1px solid rgba(103, 232, 249, 0.38); }
+    .btn-on { background: rgba(74, 222, 128, 0.2); color: var(--emerald); border: 1px solid rgba(74, 222, 128, 0.45); }
+    .btn-off { background: rgba(248, 113, 113, 0.2); color: var(--danger); border: 1px solid rgba(248, 113, 113, 0.45); }
     .code-out { font-family: "JetBrains Mono", monospace; font-size: 1.5rem; letter-spacing: 0.14em; color: var(--emerald); margin: 12px 0; }
+
+    .paired-list { display: grid; gap: 10px; margin-top: 12px; }
+    .paired-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      background: rgba(12, 8, 22, 0.88);
+      border: 1px solid rgba(253, 164, 175, 0.26);
+      border-radius: 14px;
+      padding: 12px 14px;
+    }
+    .paired-num { font-family: "JetBrains Mono", monospace; font-size: 0.92rem; font-weight: 700; color: #fff; }
+    .paired-meta { font-family: "JetBrains Mono", monospace; font-size: 0.76rem; color: var(--muted); margin-top: 4px; }
+    .timer-badge { color: var(--emerald); font-weight: 700; }
+    .off-badge { color: var(--danger); font-weight: 700; }
 
     .profiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(265px, 1fr)); gap: 14px; }
     .profile-card {
@@ -271,6 +305,12 @@
         </div>
         <div id="pairResult" style="margin-top:12px;"></div>
       </div>
+
+      <div class="box-card">
+        <h2 style="font-family:Cinzel,serif;font-size:1rem;color:var(--cyan);margin-bottom:6px;">PAIRED NUMBERS &amp; LIVE UPTIME</h2>
+        <p style="color:var(--muted);">Toggle ON/OFF anytime without re-pairing. Online timer shows how long each account stays online.</p>
+        <div id="pairedList" class="paired-list"></div>
+      </div>
     </main>
 
     <main id="panel-owner" class="panel">
@@ -321,6 +361,7 @@
   <script>
     const API_BASE = "https://dc-mini-bot-production-f248c583.up.railway.app";
     let latestCode = "";
+    let pairedSessions = [];
 
     const SECTIONS = [
       { title: "Basic Commands", cmds: [".info", ".help", ".ping", ".pair"] },
@@ -333,6 +374,7 @@
     function setTab(name) {
       document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
       document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("active", p.id === `panel-${name}`));
+      if (name === "pair") fetchSessions();
     }
 
     function openZoom(src) {
@@ -342,6 +384,71 @@
 
     function closeZoom() {
       document.getElementById("zoomModal").classList.remove("open");
+    }
+
+    function formatDuration(ms) {
+      const totalSec = Math.max(0, Math.floor(ms / 1000));
+      const h = String(Math.floor(totalSec / 3600)).padStart(2, "0");
+      const m = String(Math.floor((totalSec % 3600) / 60)).padStart(2, "0");
+      const s = String(totalSec % 60).padStart(2, "0");
+      return `${h}:${m}:${s}`;
+    }
+
+    function renderPairedSessions() {
+      const wrap = document.getElementById("pairedList");
+      if (!wrap) return;
+      if (!pairedSessions.length) {
+        wrap.innerHTML = `<div style="color:var(--muted);font-size:0.92rem;">No paired numbers yet. Pair a number above to see its ON/OFF switch and online timer.</div>`;
+        return;
+      }
+      wrap.innerHTML = pairedSessions.map((s) => {
+        const isOn = s.enabled !== false && s.status !== "off";
+        const isOnline = isOn && s.status === "connected" && s.onlineSince;
+        const timerText = isOnline
+          ? `<span class="timer-badge">ONLINE ${formatDuration(Date.now() - Number(s.onlineSince))}</span>`
+          : isOn
+            ? `<span style="color:var(--gold);font-weight:700;">${String(s.status || "STARTING").toUpperCase()}</span>`
+            : `<span class="off-badge">OFF</span>`;
+        return `
+          <div class="paired-item">
+            <div>
+              <div class="paired-num">+${s.phone}</div>
+              <div class="paired-meta">Timer: ${timerText}</div>
+            </div>
+            <button
+              class="btn ${isOn ? "btn-off" : "btn-on"}"
+              type="button"
+              onclick="toggleSession('${s.phone}', ${!isOn})"
+            >${isOn ? "TURN OFF" : "TURN ON"}</button>
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function fetchSessions() {
+      try {
+        const res = await fetch(`${API_BASE}/api/sessions`);
+        const data = await res.json();
+        if (data?.ok && Array.isArray(data.sessions)) {
+          pairedSessions = data.sessions;
+          renderPairedSessions();
+        }
+      } catch (_) {}
+    }
+
+    async function toggleSession(phone, enabled) {
+      try {
+        const res = await fetch(`${API_BASE}/api/session/toggle`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ phone, enabled })
+        });
+        const data = await res.json();
+        if (data?.ok && Array.isArray(data.sessions)) {
+          pairedSessions = data.sessions;
+          renderPairedSessions();
+        }
+      } catch (_) {}
     }
 
     function renderSections() {
@@ -390,6 +497,12 @@
         const data = await res.json();
         if (data?.ok && data?.code) {
           latestCode = data.code;
+          if (Array.isArray(data.sessions)) {
+            pairedSessions = data.sessions;
+            renderPairedSessions();
+          } else {
+            fetchSessions();
+          }
           box.innerHTML = `
             <div class="code-out">${data.code}</div>
             <div style="display:flex;gap:8px;align-items:center;">
@@ -465,6 +578,11 @@
     initPetals();
     drawPetals();
     renderSections();
+    fetchSessions();
+    setInterval(() => {
+      if (pairedSessions.length) renderPairedSessions();
+    }, 1000);
+    setInterval(fetchSessions, 15000);
   </script>
 </body>
 </html>

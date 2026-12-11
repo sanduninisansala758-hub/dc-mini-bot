@@ -26,6 +26,7 @@ const CHANNEL_NAME = "𓆩♛𓆪 𝘿𝘾 𝗗𝗜𝗟𝗔𝗛𓆩♛𓆪";
 const CHANNEL_URL = "https://whatsapp.com/channel/0029Vb9BAcI23n3Xew9aur1i";
 const GROUP_LINK = "https://chat.whatsapp.com/Jk1R7GckPptJ0gbcjx6NPf?s=cl&p=a&iam=2";
 const TG_LINK = "https://t.me/Dc_sell_store";
+const WEB_APP_URL = process.env.WEB_APP_URL || "https://dc-mini-bot-production-f248c583.up.railway.app";
 const OWNER_NAME = "Cyber Dilishan (D. C. Dilah)";
 const OWNER_PHONE = String(process.env.OWNER_PHONE || "94765529447").replace(/\D/g, "");
 const DOWNLOAD_API_URL = process.env.DOWNLOAD_API_URL || "";
@@ -227,7 +228,7 @@ const cleanPhone = (num) => String(num || "").replace(/\D/g, "");
 function getConnectedSockets() {
   const list = [];
   for (const rec of activeSessions.values()) {
-    if (rec?.sock && rec.status === "connected") list.push(rec.sock);
+    if (rec?.sock && rec.enabled !== false && rec.status === "connected") list.push(rec.sock);
   }
   return list;
 }
@@ -669,8 +670,8 @@ function buildStyledChannelMenuCard() {
     out += `╰──────────────────────◉`;
   }
 
-  out += `\n╭─「 👑 *${toFancyFont(OWNER_NAME)}* 」\n`;
-  out += `│ 🔗 ${CHANNEL_URL}\n`;
+  out += `\n╭─「 🌐 *${toFancyFont("Bot Web App")}* 」\n`;
+  out += `│ 🔗 ${WEB_APP_URL}\n`;
   out += `╰──────────────────────◉`;
   return out.trim();
 }
@@ -713,6 +714,53 @@ async function autoReactToIncomingMsg(sock, chatJid, msg) {
   } catch (_) {}
 }
 
+function serializeSessionsStatus() {
+  const phones = new Set([
+    ...Object.keys(dbState.sessionsMeta || {}),
+    ...Array.from(activeSessions.keys())
+  ]);
+  const list = [];
+  for (const ph of phones) {
+    const rec = activeSessions.get(ph);
+    const meta = dbState.sessionsMeta?.[ph] || {};
+    const enabled = rec ? rec.enabled !== false : meta.enabled !== false;
+    const status = !enabled ? "off" : rec?.status || "offline";
+    const onlineSince =
+      enabled && status === "connected" ? rec?.onlineSince || meta.onlineSince || Date.now() : null;
+    list.push({
+      phone: ph,
+      enabled,
+      status,
+      onlineSince,
+      updatedAt: rec?.updatedAt || meta.updatedAt || Date.now()
+    });
+  }
+  return list.sort((a, b) => b.updatedAt - a.updatedAt);
+}
+
+async function stopBotSession(phoneNumber) {
+  const phone = cleanPhone(phoneNumber);
+  const rec = activeSessions.get(phone);
+  if (rec) {
+    rec.enabled = false;
+    rec.status = "off";
+    rec.onlineSince = null;
+    rec.updatedAt = Date.now();
+    try {
+      rec.sock?.end?.(new Error("Stopped by user"));
+    } catch (_) {}
+  }
+  dbState.sessionsMeta[phone] = {
+    ...(dbState.sessionsMeta[phone] || {}),
+    phone,
+    enabled: false,
+    onlineSince: null,
+    updatedAt: Date.now()
+  };
+  saveState(dbState);
+  return { phone, enabled: false, status: "off", onlineSince: null };
+}
+
 async function startBotSession(phoneNumber, requestPairing = false) {
   const phone = cleanPhone(phoneNumber);
   if (!phone || phone.length < 8) throw new Error("Invalid phone number");
@@ -737,13 +785,20 @@ async function startBotSession(phoneNumber, requestPairing = false) {
   const existing = activeSessions.get(phone) || {};
   const record = {
     phone,
-    status: existing.status || "starting",
+    enabled: true,
+    status: existing.status === "connected" ? "connected" : "starting",
     pairingCode: existing.pairingCode || null,
+    onlineSince: existing.onlineSince || null,
     updatedAt: Date.now(),
     sock
   };
   activeSessions.set(phone, record);
-  dbState.sessionsMeta[phone] = { phone, updatedAt: Date.now() };
+  dbState.sessionsMeta[phone] = {
+    ...(dbState.sessionsMeta[phone] || {}),
+    phone,
+    enabled: true,
+    updatedAt: Date.now()
+  };
   saveState(dbState);
 
   sock.ev.on("creds.update", async () => {
@@ -752,11 +807,21 @@ async function startBotSession(phoneNumber, requestPairing = false) {
   });
 
   sock.ev.on("connection.update", async (update) => {
+    if (record.enabled === false) return;
     const { connection, lastDisconnect } = update;
     if (connection === "open") {
       record.status = "connected";
       record.pairingCode = null;
+      if (!record.onlineSince) record.onlineSince = Date.now();
       record.updatedAt = Date.now();
+      dbState.sessionsMeta[phone] = {
+        ...(dbState.sessionsMeta[phone] || {}),
+        phone,
+        enabled: true,
+        onlineSince: record.onlineSince,
+        updatedAt: Date.now()
+      };
+      saveState(dbState);
       await saveSessionToFirestore(phone);
       if (sock.user?.id) {
         try {
@@ -766,17 +831,26 @@ async function startBotSession(phoneNumber, requestPairing = false) {
         } catch (_) {}
       }
     } else if (connection === "close") {
+      if (record.enabled === false) {
+        record.status = "off";
+        record.onlineSince = null;
+        return;
+      }
       const code = lastDisconnect?.error?.output?.statusCode;
       record.status = "disconnected";
+      record.onlineSince = null;
       record.updatedAt = Date.now();
       if (code !== DisconnectReason.loggedOut) {
         await delay(3000);
-        startBotSession(phone, false).catch(() => {});
+        if (record.enabled !== false) {
+          startBotSession(phone, false).catch(() => {});
+        }
       }
     }
   });
 
   sock.ev.on("messages.upsert", async ({ messages, type }) => {
+    if (record.enabled === false) return;
     if (type !== "notify") return;
     const msg = messages?.[0];
     if (!msg?.message) return;
@@ -817,7 +891,7 @@ async function startBotSession(phoneNumber, requestPairing = false) {
       await sendFullMenuSequence(sock, from);
     } else if (cmd === "info" || cmd === "help") {
       await sendTracked(sock, from, {
-        text: `🌸 *${BOT_NAME}*\n👑 *${OWNER_NAME}*\n📞 +94 76 552 9447\n🔗 ${CHANNEL_URL}\nType *.menu*`
+        text: `🌸 *${BOT_NAME}*\n👑 *${OWNER_NAME}*\n📞 +94 76 552 9447\n🔗 ${CHANNEL_URL}\n🌐 ${WEB_APP_URL}\nType *.menu*`
       });
     } else if (cmd === "ping") {
       const start = Date.now();
@@ -839,7 +913,8 @@ async function startBotSession(phoneNumber, requestPairing = false) {
         `📞 *Contact:* +94 76 552 9447\n` +
         `📢 *Channel:* ${CHANNEL_URL}\n` +
         `👥 *Group:* ${GROUP_LINK}\n` +
-        `✈️ *Telegram:* ${TG_LINK}`;
+        `✈️ *Telegram:* ${TG_LINK}\n` +
+        `🌐 *Web App:* ${WEB_APP_URL}`;
       if (fs.existsSync(OWNER_IMAGE)) {
         await sendTracked(sock, from, { image: fs.readFileSync(OWNER_IMAGE), caption: cap });
       } else {
@@ -989,18 +1064,43 @@ async function startBotSession(phoneNumber, requestPairing = false) {
 }
 
 app.get("/", (_req, res) => {
-  res.json({ ok: true, bot: BOT_NAME, owner: OWNER_NAME, channel: CHANNEL_URL, status: "online" });
+  res.json({ ok: true, bot: BOT_NAME, owner: OWNER_NAME, channel: CHANNEL_URL, webApp: WEB_APP_URL, status: "online" });
 });
 app.get("/health", (_req, res) => res.status(200).send("OK"));
 app.get("/api/menu", (_req, res) => {
-  res.json({ ok: true, bot: BOT_NAME, owner: OWNER_NAME, sections: MENU_SECTIONS });
+  res.json({ ok: true, bot: BOT_NAME, owner: OWNER_NAME, webApp: WEB_APP_URL, sections: MENU_SECTIONS });
+});
+app.get("/api/sessions", (_req, res) => {
+  res.json({ ok: true, sessions: serializeSessionsStatus() });
+});
+app.post("/api/session/toggle", async (req, res) => {
+  try {
+    const phone = cleanPhone(req.body?.phone);
+    const enabled = Boolean(req.body?.enabled);
+    if (!phone || phone.length < 8) return res.status(400).json({ ok: false, error: "Invalid phone" });
+
+    if (enabled) {
+      await startBotSession(phone, false);
+    } else {
+      await stopBotSession(phone);
+    }
+    res.json({ ok: true, sessions: serializeSessionsStatus() });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message || "Toggle failed" });
+  }
 });
 app.post("/api/pair", async (req, res) => {
   try {
     const phone = cleanPhone(req.body?.phone || req.body?.number);
     if (!phone || phone.length < 8) return res.status(400).json({ ok: false, error: "Invalid phone" });
     const rec = await startBotSession(phone, true);
-    res.json({ ok: true, phone: rec.phone, code: rec.pairingCode, status: rec.status });
+    res.json({
+      ok: true,
+      phone: rec.phone,
+      code: rec.pairingCode,
+      status: rec.status,
+      sessions: serializeSessionsStatus()
+    });
   } catch (err) {
     res.status(500).json({ ok: false, error: err.message || "Pairing failed" });
   }
@@ -1010,6 +1110,7 @@ app.listen(PORT, "0.0.0.0", async () => {
   console.log(`${BOT_NAME} backend listening on port ${PORT}`);
   const restored = await restoreSessionsFromFirestore();
   for (const ph of restored) {
+    if (dbState.sessionsMeta?.[ph]?.enabled === false) continue;
     console.log(`Restoring session from Firestore: ${ph}`);
     startBotSession(ph, false).catch((e) => console.error(`Restore start failed (${ph}):`, e.message));
   }
