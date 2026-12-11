@@ -3,7 +3,7 @@
   "short_name": "DC Mini Bot",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#060510",
-  "theme_color": "#060510",
+  "background_color": "#090512",
+  "theme_color": "#090512",
   "icons": []
 }

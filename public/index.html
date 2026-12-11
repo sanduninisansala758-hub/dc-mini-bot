@@ -3,132 +3,100 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
-  <title>DC MINI BOT 0.0 — Animated Console</title>
+  <title>DC MINI BOT 0.0 — Plum Blossom Imperial UI</title>
   <link rel="manifest" href="/manifest.json" />
-  <meta name="theme-color" content="#060510" />
+  <meta name="theme-color" content="#090512" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Orbitron:wght@600;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=JetBrains+Mono:wght@400;600;700&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #060510;
-      --surface: rgba(17, 14, 36, 0.85);
-      --surface-2: rgba(26, 21, 54, 0.92);
-      --border: rgba(244, 114, 182, 0.3);
-      --pink: #f472b6;
-      --cyan: #22d3ee;
-      --violet: #a855f7;
+      --bg: #090512;
+      --card: rgba(20, 12, 34, 0.84);
+      --border: rgba(251, 113, 133, 0.34);
+      --blossom: #fda4af;
+      --rose: #fb7185;
+      --gold: #fcd34d;
+      --cyan: #67e8f9;
       --emerald: #4ade80;
-      --text: #f8fafc;
-      --muted: #94a3b8;
+      --text: #fff1f2;
+      --muted: #cbd5e1;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
     body {
       min-height: 100vh;
       font-family: "Rajdhani", sans-serif;
       color: var(--text);
-      background: var(--bg);
+      background: radial-gradient(circle at 50% 10%, #241038 0%, var(--bg) 72%);
       padding: 12px 12px 54px;
-      position: relative;
       overflow-x: hidden;
+      position: relative;
     }
 
-    .bg-anim {
+    #blossomCanvas {
       position: fixed;
       inset: 0;
-      z-index: -1;
-      overflow: hidden;
-      background: radial-gradient(circle at 50% 20%, #150e2b 0%, #060510 72%);
-    }
-    .bg-grid {
-      position: absolute;
-      inset: -120px;
-      background-image:
-        linear-gradient(rgba(34, 211, 238, 0.06) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(244, 114, 182, 0.06) 1px, transparent 1px);
-      background-size: 42px 42px;
-      animation: gridDrift 18s linear infinite;
-    }
-    @keyframes gridDrift {
-      0% { transform: translate(0, 0); }
-      100% { transform: translate(42px, 42px); }
-    }
-    .orb {
-      position: absolute;
-      border-radius: 50%;
-      filter: blur(55px);
-      opacity: 0.42;
-      animation: orbFloat 11s ease-in-out infinite alternate;
-    }
-    .orb-1 { width: 240px; height: 240px; background: #ec4899; top: -40px; left: -50px; }
-    .orb-2 { width: 260px; height: 260px; background: #22d3ee; top: 28%; right: -70px; animation-delay: -4s; }
-    .orb-3 { width: 280px; height: 280px; background: #8b5cf6; bottom: -60px; left: 20%; animation-delay: -7s; }
-    @keyframes orbFloat {
-      0% { transform: translate(0, 0) scale(1); }
-      100% { transform: translate(26px, -24px) scale(1.12); }
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
     }
 
-    .app { max-width: 980px; margin: 0 auto; position: relative; z-index: 1; }
+    .app { max-width: 980px; margin: 0 auto; position: relative; z-index: 2; }
 
-    .hero-card {
-      background: linear-gradient(160deg, rgba(25, 19, 52, 0.92), rgba(12, 9, 25, 0.94));
+    .hero {
+      background: linear-gradient(155deg, rgba(36, 17, 56, 0.9), rgba(14, 8, 25, 0.94));
       border: 1px solid var(--border);
       border-radius: 22px;
       overflow: hidden;
-      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.48), 0 0 28px rgba(244, 114, 182, 0.16);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55), 0 0 28px rgba(251, 113, 133, 0.18);
       margin-bottom: 14px;
     }
-    .banner-box {
+    .banner-wrap {
       position: relative;
       width: 100%;
       aspect-ratio: 16 / 7;
-      min-height: 135px;
       max-height: 250px;
-      background: linear-gradient(120deg, #1d1135, #2b124c, #0f2942);
+      background: linear-gradient(125deg, #2d1247, #4a154b, #14223d);
       overflow: hidden;
     }
-    .banner-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
-    .banner-overlay {
+    .banner-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .banner-shade {
       position: absolute;
       inset: 0;
-      background: linear-gradient(180deg, rgba(7, 6, 17, 0.12) 0%, rgba(7, 6, 17, 0.84) 100%);
-      pointer-events: none;
+      background: linear-gradient(180deg, rgba(9, 5, 18, 0.12) 0%, rgba(9, 5, 18, 0.85) 100%);
     }
-    .hero-body { padding: 14px 16px 18px; }
-    .status-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
+    .hero-content { padding: 14px 16px 18px; }
+    .pill {
+      display: inline-block;
       font-family: "JetBrains Mono", monospace;
       font-size: 0.7rem;
-      color: var(--cyan);
-      background: rgba(34, 211, 238, 0.1);
-      border: 1px solid rgba(34, 211, 238, 0.35);
+      color: var(--gold);
+      background: rgba(252, 211, 77, 0.12);
+      border: 1px solid rgba(252, 211, 77, 0.36);
       padding: 4px 10px;
       border-radius: 999px;
       margin-bottom: 8px;
     }
-    .title {
-      font-family: "Orbitron", sans-serif;
-      font-size: clamp(1.3rem, 5.2vw, 2.05rem);
-      font-weight: 900;
-      letter-spacing: 0.04em;
-      background: linear-gradient(90deg, #fbcfe8, #f472b6, #22d3ee);
+    .hero-title {
+      font-family: "Cinzel", serif;
+      font-size: clamp(1.35rem, 5.2vw, 2.1rem);
+      font-weight: 800;
+      background: linear-gradient(90deg, #ffe4e6, var(--blossom), var(--gold));
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
       line-height: 1.15;
     }
-    .subtitle { color: var(--muted); font-size: 0.98rem; margin-top: 6px; line-height: 1.35; }
-    .ch-badge-link {
-      display: inline-block;
-      margin-top: 10px;
+    .hero-sub { color: var(--muted); font-size: 0.98rem; margin-top: 6px; }
+    .links-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .link-chip {
       text-decoration: none;
       font-family: "JetBrains Mono", monospace;
-      font-size: 0.76rem;
-      color: #fde047;
-      background: rgba(250, 204, 21, 0.1);
-      border: 1px solid rgba(250, 204, 21, 0.35);
-      padding: 6px 12px;
+      font-size: 0.74rem;
+      color: #fff;
+      background: rgba(251, 113, 133, 0.16);
+      border: 1px solid rgba(251, 113, 133, 0.42);
+      padding: 6px 11px;
       border-radius: 10px;
     }
 
@@ -140,15 +108,15 @@
       position: sticky;
       top: 8px;
       z-index: 20;
-      background: rgba(7, 6, 17, 0.8);
+      background: rgba(9, 5, 18, 0.82);
       backdrop-filter: blur(12px);
       padding: 6px;
       border-radius: 16px;
       border: 1px solid rgba(255, 255, 255, 0.08);
     }
     .tab-btn {
-      font-family: "Orbitron", sans-serif;
-      font-size: clamp(0.66rem, 2.7vw, 0.78rem);
+      font-family: "Cinzel", serif;
+      font-size: clamp(0.68rem, 2.7vw, 0.8rem);
       font-weight: 700;
       padding: 10px 6px;
       border-radius: 11px;
@@ -156,19 +124,16 @@
       background: transparent;
       color: var(--muted);
       cursor: pointer;
-      transition: 0.2s ease;
-      white-space: nowrap;
     }
     .tab-btn.active {
       color: #fff;
-      border-color: rgba(244, 114, 182, 0.55);
-      background: linear-gradient(135deg, rgba(244, 114, 182, 0.26), rgba(168, 85, 247, 0.24));
-      box-shadow: 0 0 16px rgba(244, 114, 182, 0.22);
+      border-color: rgba(251, 113, 133, 0.55);
+      background: linear-gradient(135deg, rgba(251, 113, 133, 0.28), rgba(168, 85, 247, 0.24));
     }
 
     .panel { display: none; }
-    .panel.active { display: block; animation: rise 0.22s ease; }
-    @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+    .panel.active { display: block; animation: fadeIn 0.22s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 
     .search-input {
       width: 100%;
@@ -176,62 +141,51 @@
       font-size: 0.88rem;
       padding: 12px 14px;
       border-radius: 14px;
-      border: 1px solid rgba(148, 163, 184, 0.24);
-      background: rgba(12, 10, 26, 0.92);
+      border: 1px solid rgba(253, 164, 175, 0.28);
+      background: rgba(14, 8, 25, 0.92);
       color: #fff;
       outline: none;
       margin-bottom: 14px;
     }
-    .search-input:focus { border-color: var(--cyan); box-shadow: 0 0 14px rgba(34, 211, 238, 0.22); }
 
-    .grid-cards {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(275px, 1fr));
-      gap: 12px;
-    }
-    .card {
-      background: var(--surface);
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(265px, 1fr)); gap: 12px; }
+    .section-card {
+      background: var(--card);
       border: 1px solid var(--border);
       border-radius: 18px;
       padding: 14px;
       backdrop-filter: blur(10px);
-      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
     }
-    .card-head {
-      font-family: "Orbitron", sans-serif;
-      font-size: 0.84rem;
-      color: var(--pink);
+    .section-title {
+      font-family: "Cinzel", serif;
+      font-size: 0.9rem;
+      color: var(--gold);
       padding-bottom: 8px;
       margin-bottom: 10px;
       border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
     }
-    .cmd-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      padding: 7px 9px;
-      border-radius: 10px;
-      background: rgba(255, 255, 255, 0.03);
-      margin-bottom: 6px;
+    .cmd-chip {
+      display: inline-block;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.8rem;
+      color: var(--cyan);
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(103, 232, 249, 0.24);
+      padding: 6px 10px;
+      border-radius: 9px;
+      margin: 0 6px 6px 0;
     }
-    .cmd-row:last-child { margin-bottom: 0; }
-    .cmd-name { font-family: "JetBrains Mono", monospace; font-size: 0.78rem; font-weight: 700; color: var(--cyan); white-space: nowrap; }
-    .cmd-desc { font-size: 0.88rem; color: #cbd5e1; text-align: right; }
 
     .box-card {
-      background: var(--surface);
+      background: var(--card);
       border: 1px solid var(--border);
       border-radius: 18px;
       padding: 16px;
-      max-width: 600px;
+      max-width: 580px;
       backdrop-filter: blur(10px);
     }
     .btn {
-      font-family: "Orbitron", sans-serif;
+      font-family: "Cinzel", serif;
       font-size: 0.78rem;
       font-weight: 700;
       padding: 12px 16px;
@@ -239,303 +193,194 @@
       border: none;
       cursor: pointer;
     }
-    .btn-grad { background: linear-gradient(90deg, #ec4899, #a855f7); color: #fff; }
-    .btn-copy { background: rgba(34, 211, 238, 0.16); color: var(--cyan); border: 1px solid rgba(34, 211, 238, 0.4); }
-    .code-display { font-family: "JetBrains Mono", monospace; font-size: 1.5rem; letter-spacing: 0.14em; color: var(--emerald); margin: 12px 0; }
-    .support-list { display: grid; gap: 10px; margin-top: 12px; }
-    .support-link {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      text-decoration: none;
-      color: #fff;
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 13px 15px;
-      font-family: "Orbitron", sans-serif;
-      font-size: 0.78rem;
-    }
+    .btn-grad { background: linear-gradient(90deg, #fb7185, #a855f7); color: #fff; }
+    .btn-copy { background: rgba(103, 232, 249, 0.16); color: var(--cyan); border: 1px solid rgba(103, 232, 249, 0.38); }
+    .code-out { font-family: "JetBrains Mono", monospace; font-size: 1.5rem; letter-spacing: 0.14em; color: var(--emerald); margin: 12px 0; }
 
-    .profiles-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(275px, 1fr)); gap: 14px; }
+    .profiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(265px, 1fr)); gap: 14px; }
     .profile-card {
-      background: linear-gradient(155deg, rgba(28, 22, 58, 0.94), rgba(13, 10, 27, 0.95));
-      border: 1px solid rgba(34, 211, 238, 0.32);
+      background: linear-gradient(155deg, rgba(36, 17, 56, 0.92), rgba(14, 8, 25, 0.95));
+      border: 1px solid rgba(252, 211, 77, 0.34);
       border-radius: 20px;
       padding: 18px;
       text-align: center;
     }
     .dp-ring {
-      width: 108px; height: 108px;
+      width: 112px; height: 112px;
       margin: 0 auto 12px;
       border-radius: 50%;
       padding: 3px;
-      background: linear-gradient(135deg, var(--pink), var(--cyan), var(--violet));
+      background: linear-gradient(135deg, var(--rose), var(--gold), var(--cyan));
       cursor: zoom-in;
     }
-    .dp-ring img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; background: #120f26; display: block; }
-    .role-tag { font-family: "JetBrains Mono", monospace; font-size: 0.74rem; color: var(--cyan); margin: 5px 0 10px; }
-    .bio-text { color: #cbd5e1; font-size: 0.96rem; line-height: 1.45; }
+    .dp-ring img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; background: #140c22; display: block; }
 
     .modal {
       display: none;
       position: fixed;
       inset: 0;
-      background: rgba(5, 4, 13, 0.92);
+      background: rgba(6, 3, 12, 0.92);
       z-index: 60;
       align-items: center;
       justify-content: center;
       padding: 16px;
     }
     .modal.open { display: flex; }
-    .modal img { max-width: 100%; max-height: 86vh; border-radius: 16px; border: 1px solid var(--pink); }
+    .modal img { max-width: 100%; max-height: 86vh; border-radius: 16px; border: 1px solid var(--blossom); }
   </style>
 </head>
 <body>
-  <div class="bg-anim" aria-hidden="true">
-    <div class="bg-grid"></div>
-    <div class="orb orb-1"></div>
-    <div class="orb orb-2"></div>
-    <div class="orb orb-3"></div>
-  </div>
+  <canvas id="blossomCanvas" aria-hidden="true"></canvas>
 
   <div class="app">
-    <header class="hero-card">
-      <div class="banner-box">
-        <img id="bannerImg" src="/banner.png" alt="DC MINI BOT 0.0 Banner" onerror="this.style.display='none'" />
-        <div class="banner-overlay"></div>
+    <header class="hero">
+      <div class="banner-wrap">
+        <img src="/banner.png" alt="DC MINI BOT 0.0 Banner" onerror="this.style.display='none'" />
+        <div class="banner-shade"></div>
       </div>
-      <div class="hero-body">
-        <div class="status-pill">● DC MINI BOT 0.0 • ACTIVE</div>
-        <h1 class="title">DC MINI BOT 0.0</h1>
-        <p class="subtitle">Developer: Cyber Dilishan (D. C. Dilah) • Channel Card Menu &amp; Winner Cards</p>
-        <a class="ch-badge-link" href="https://whatsapp.com/channel/0029Vb9BAcI23n3Xew9aur1i" target="_blank" rel="noopener">
-          𓆩♛𓆪 𝘿𝘾 𝗗𝗜𝗟𝗔𝗛𓆩♛𓆪 Channel ↗
-        </a>
+      <div class="hero-content">
+        <div class="pill">✿ DC MINI BOT 0.0 • IMPERIAL BLOSSOM</div>
+        <h1 class="hero-title">DC MINI BOT 0.0</h1>
+        <p class="hero-sub">Developer: Cyber Dilishan (D. C. Dilah) • Contact: +94 76 552 9447</p>
+        <div class="links-row">
+          <a class="link-chip" href="https://whatsapp.com/channel/0029Vb9BAcI23n3Xew9aur1i" target="_blank" rel="noopener">Channel ↗</a>
+          <a class="link-chip" href="https://chat.whatsapp.com/Jk1R7GckPptJ0gbcjx6NPf?s=cl&p=a&iam=2" target="_blank" rel="noopener">WhatsApp Group ↗</a>
+        </div>
       </div>
     </header>
 
     <nav class="tabs">
-      <button class="tab-btn active" data-tab="cards" onclick="setTab('cards')">Cards</button>
-      <button class="tab-btn" data-tab="pair" onclick="setTab('pair')">Pairing</button>
-      <button class="tab-btn" data-tab="support" onclick="setTab('support')">Support</button>
-      <button class="tab-btn" data-tab="team" onclick="setTab('team')">Team/DP</button>
+      <button class="tab-btn active" data-tab="menu" onclick="setTab('menu')">Menu</button>
+      <button class="tab-btn" data-tab="pair" onclick="setTab('pair')">Pair</button>
+      <button class="tab-btn" data-tab="owner" onclick="setTab('owner')">Owner</button>
+      <button class="tab-btn" data-tab="media" onclick="setTab('media')">Media</button>
     </nav>
 
-    <main id="panel-cards" class="panel active">
-      <input id="searchBox" class="search-input" type="text" placeholder="Search command (fb, ig, tt, yt, joke, winner, film)..." oninput="renderCards()" />
-      <div id="cardsContainer" class="grid-cards"></div>
+    <main id="panel-menu" class="panel active">
+      <input id="cmdSearch" class="search-input" type="text" placeholder="Filter commands (.pair, .vv, .film, .ytmp4, .tagall)..." oninput="renderSections()" />
+      <div id="sectionsGrid" class="grid"></div>
     </main>
 
     <main id="panel-pair" class="panel">
       <div class="box-card">
-        <h2 style="font-family:Orbitron,sans-serif;font-size:0.98rem;color:var(--cyan);margin-bottom:8px;">WHATSAPP PAIRING</h2>
-        <p style="color:var(--muted);margin-bottom:12px;">Enter phone number with country code (e.g. <code>94765529447</code>).</p>
+        <h2 style="font-family:Cinzel,serif;font-size:1rem;color:var(--gold);margin-bottom:8px;">PAIR YOUR NUMBER</h2>
+        <p style="color:var(--muted);margin-bottom:12px;">Enter WhatsApp number with country code (e.g. <code>94765529447</code>) or use <code>.pair</code> on WhatsApp.</p>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <input id="phoneInput" class="search-input" type="tel" placeholder="94765529447" style="margin-bottom:0;flex:1;min-width:180px;" />
-          <button id="pairBtn" class="btn btn-grad" type="button" onclick="requestPairCode()">Get Code</button>
+          <input id="pairPhone" class="search-input" type="tel" placeholder="94765529447" style="margin-bottom:0;flex:1;min-width:180px;" />
+          <button id="pairBtn" class="btn btn-grad" type="button" onclick="getPairCode()">Get Code</button>
         </div>
-        <div id="pairBox" style="margin-top:12px;"></div>
+        <div id="pairResult" style="margin-top:12px;"></div>
       </div>
     </main>
 
-    <main id="panel-support" class="panel">
-      <div class="box-card">
-        <h2 style="font-family:Orbitron,sans-serif;font-size:0.98rem;color:var(--pink);margin-bottom:6px;">SUPPORT &amp; COMMUNITY</h2>
-        <p style="color:var(--muted);">Direct official links for updates, chat support, and owner contact.</p>
-        <div class="support-list">
-          <a class="support-link" href="https://whatsapp.com/channel/0029Vb9BAcI23n3Xew9aur1i" target="_blank" rel="noopener">
-            <span>𓆩♛𓆪 𝘿𝘾 𝗗𝗜𝗟𝗔𝗛𓆩♛𓆪 Channel</span><span>↗</span>
-          </a>
-          <a class="support-link" href="https://chat.whatsapp.com/Jk1R7GckPptJ0gbcjx6NPf?s=cl&p=a&iam=2" target="_blank" rel="noopener">
-            <span>👥 Official WhatsApp Group</span><span>↗</span>
-          </a>
-          <a class="support-link" href="https://t.me/Dc_sell_store" target="_blank" rel="noopener">
-            <span>✈️ Telegram Channel</span><span>↗</span>
-          </a>
-          <a class="support-link" href="https://wa.me/94765529447" target="_blank" rel="noopener">
-            <span>👑 Owner WhatsApp (+94 76 552 9447)</span><span>↗</span>
-          </a>
+    <main id="panel-owner" class="panel">
+      <div class="profiles">
+        <div class="profile-card">
+          <div class="dp-ring" onclick="openZoom('/owner.png')">
+            <img src="/owner.png" alt="Owner Photo" onerror="this.src='/menu.png'" />
+          </div>
+          <h2 style="font-family:Cinzel,serif;font-size:1.1rem;color:var(--gold);">Cyber Dilishan (D. C. Dilah)</h2>
+          <p style="color:var(--cyan);font-family:'JetBrains Mono',monospace;font-size:0.78rem;margin:6px 0;">+94 76 552 9447</p>
+          <p style="color:var(--muted);">Creator of DC MINI BOT 0.0 • Official Channel &amp; Group</p>
+        </div>
+        <div class="profile-card">
+          <div class="dp-ring" onclick="openZoom('/team.png')">
+            <img src="/team.png" alt="Chinese Model Theme DP" onerror="this.src='/banner.png'" />
+          </div>
+          <h2 style="font-family:Cinzel,serif;font-size:1.1rem;color:var(--blossom);">Chinese Blossom Edition</h2>
+          <p style="color:var(--gold);font-family:'JetBrains Mono',monospace;font-size:0.78rem;margin:6px 0;">DC MINI BOT 0.0</p>
+          <p style="color:var(--muted);">Animated falling plum blossoms &amp; premium mobile interface.</p>
         </div>
       </div>
     </main>
 
-    <main id="panel-team" class="panel">
-      <div class="profiles-grid">
+    <main id="panel-media" class="panel">
+      <div class="profiles">
         <div class="profile-card">
-          <div class="dp-ring" onclick="openModal('/owner.png')">
-            <img id="ownerDp" src="/owner.png" alt="Owner DP" onerror="this.src='/menu.png'" />
+          <div class="dp-ring" onclick="openZoom('/menu.png')">
+            <img src="/menu.png" alt="Menu Image" onerror="this.src='/banner.png'" />
           </div>
-          <div style="font-family:'JetBrains Mono',monospace;font-size:0.7rem;color:var(--pink);">OWNER &amp; ARCHITECT</div>
-          <h2 style="font-family:Orbitron,sans-serif;font-size:1.08rem;margin-top:4px;">Cyber Dilishan (D. C. Dilah)</h2>
-          <div class="role-tag">Software &amp; Web Dev • Ethical Hacking Engineer</div>
-          <p class="bio-text">Lead developer behind DC MINI BOT 0.0, session persistence, status/guard automation, and multi-platform tools.</p>
+          <h2 style="font-family:Cinzel,serif;font-size:1rem;color:var(--gold);">Menu Artwork</h2>
+          <p style="color:var(--muted);margin-top:6px;">Tap image to zoom full screen.</p>
         </div>
-
         <div class="profile-card">
-          <div class="dp-ring" onclick="openModal('/team.png')">
-            <img id="teamDp" src="/team.png" alt="Team DP" onerror="this.src='/banner.png'" />
+          <div class="dp-ring" onclick="openZoom('/banner.png')">
+            <img src="/banner.png" alt="Banner Artwork" onerror="this.src='/menu.png'" />
           </div>
-          <div style="font-family:'JetBrains Mono',monospace;font-size:0.7rem;color:var(--cyan);">DARK CYBER CREW</div>
-          <h2 style="font-family:Orbitron,sans-serif;font-size:1.08rem;margin-top:4px;">DC Engineering Team</h2>
-          <div class="role-tag">Bot Ops • Media Pipelines • UI Design</div>
-          <p class="bio-text">Dedicated to high-uptime deployments, fast media commands, and sleek mobile-first interfaces.</p>
+          <h2 style="font-family:Cinzel,serif;font-size:1rem;color:var(--blossom);">Imperial Banner</h2>
+          <p style="color:var(--muted);margin-top:6px;">Tap image to zoom full screen.</p>
         </div>
       </div>
     </main>
   </div>
 
-  <div id="imgModal" class="modal" onclick="closeModal()">
-    <img id="modalImg" src="" alt="Preview" />
+  <div id="zoomModal" class="modal" onclick="closeZoom()">
+    <img id="zoomImg" src="" alt="Full Preview" />
   </div>
 
   <script>
     const API_BASE = "https://dc-mini-bot-production-f248c583.up.railway.app";
-    let latestPairCode = "";
+    let latestCode = "";
 
-    const CATEGORIES = [
-      {
-        category: "CORE & CARDS",
-        items: [
-          { cmd: "menu", desc: "Menu card" },
-          { cmd: "winner", desc: "Winner card" },
-          { cmd: "alive", desc: "Status" },
-          { cmd: "ping", desc: "Speed" },
-          { cmd: "owner", desc: "Dev info" },
-          { cmd: "pair", desc: "Pair num" }
-        ]
-      },
-      {
-        category: "DOWNLOAD",
-        items: [
-          { cmd: "ytmp4", desc: "YT video" },
-          { cmd: "song", desc: "Audio DL" },
-          { cmd: "ytmp3", desc: "YT audio" },
-          { cmd: "fb", desc: "FB video" },
-          { cmd: "ig", desc: "IG media" },
-          { cmd: "tt", desc: "TikTok DL" },
-          { cmd: "tw", desc: "X/Twitter" },
-          { cmd: "pin", desc: "Pinterest" },
-          { cmd: "mediafire", desc: "MediaFire" },
-          { cmd: "gdrive", desc: "GDrive DL" },
-          { cmd: "apk", desc: "APK DL" }
-        ]
-      },
-      {
-        category: "FUN & GAMES",
-        items: [
-          { cmd: "score", desc: "Cricket" },
-          { cmd: "ship", desc: "Love %" },
-          { cmd: "joke", desc: "Joke" },
-          { cmd: "fact", desc: "Fact" },
-          { cmd: "quote", desc: "Quote" },
-          { cmd: "roast", desc: "Roast" },
-          { cmd: "truth", desc: "Truth" },
-          { cmd: "dare", desc: "Dare" },
-          { cmd: "roll", desc: "Dice" },
-          { cmd: "coin", desc: "Coin" }
-        ]
-      },
-      {
-        category: "CHANNEL & POLL",
-        items: [
-          { cmd: "follow", desc: "Follow ch" },
-          { cmd: "react", desc: "Bulk react" },
-          { cmd: "vote", desc: "Poll vote" }
-        ]
-      },
-      {
-        category: "TOOLS & AI",
-        items: [
-          { cmd: "pp", desc: "Get DP" },
-          { cmd: "vv", desc: "View-once" },
-          { cmd: "pdf", desc: "Img to PDF" },
-          { cmd: "link", desc: "Short URL" },
-          { cmd: "ai", desc: "AI photo" },
-          { cmd: "sticker", desc: "Sticker" },
-          { cmd: "qr", desc: "QR code" },
-          { cmd: "calc", desc: "Math" }
-        ]
-      },
-      {
-        category: "GROUP & FILM",
-        items: [
-          { cmd: "film", desc: "Film info" },
-          { cmd: "tagall", desc: "Tag all" },
-          { cmd: "kick", desc: "Kick user" },
-          { cmd: "promote", desc: "Promote" },
-          { cmd: "demote", desc: "Demote" },
-          { cmd: "mute", desc: "Mute chat" },
-          { cmd: "unmute", desc: "Unmute" }
-        ]
-      }
+    const SECTIONS = [
+      { title: "Basic Commands", cmds: [".info", ".help", ".ping", ".pair"] },
+      { title: "Tool Commands", cmds: [".vv", ".pp", ".sticker", ".ai", ".link"] },
+      { title: "Group Commands", cmds: [".promote", ".demote", ".tagall", ".kick", ".mute", ".unmute"] },
+      { title: "Download Commands", cmds: [".film", ".ytmp3", ".ytmp4", ".song", ".insta", ".tiktok"] },
+      { title: "Channel Commands", cmds: [".follow", ".react", ".vote"] }
     ];
 
-    function setTab(tab) {
-      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
-      document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("active", p.id === `panel-${tab}`));
+    function setTab(name) {
+      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
+      document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("active", p.id === `panel-${name}`));
     }
 
-    function openModal(src) {
-      const m = document.getElementById("imgModal");
-      const img = document.getElementById("modalImg");
-      img.src = src;
-      m.classList.add("open");
+    function openZoom(src) {
+      document.getElementById("zoomImg").src = src;
+      document.getElementById("zoomModal").classList.add("open");
     }
 
-    function closeModal() {
-      document.getElementById("imgModal").classList.remove("open");
+    function closeZoom() {
+      document.getElementById("zoomModal").classList.remove("open");
     }
 
-    function renderCards() {
-      const q = (document.getElementById("searchBox")?.value || "").trim().toLowerCase();
-      const wrap = document.getElementById("cardsContainer");
-      const html = CATEGORIES.map((cat) => {
-        const list = q
-          ? cat.items.filter((i) => i.cmd.toLowerCase().includes(q) || i.desc.toLowerCase().includes(q) || cat.category.toLowerCase().includes(q))
-          : cat.items;
-        if (!list.length) return "";
+    function renderSections() {
+      const q = (document.getElementById("cmdSearch")?.value || "").trim().toLowerCase();
+      const wrap = document.getElementById("sectionsGrid");
+      const html = SECTIONS.map((sec) => {
+        const filtered = q
+          ? sec.cmds.filter((c) => c.toLowerCase().includes(q) || sec.title.toLowerCase().includes(q))
+          : sec.cmds;
+        if (!filtered.length) return "";
         return `
-          <div class="card">
-            <div class="card-head"><span>${cat.category}</span><span>${list.length}</span></div>
-            ${list.map((item) => `
-              <div class="cmd-row">
-                <span class="cmd-name">.${item.cmd}</span>
-                <span class="cmd-desc">${item.desc}</span>
-              </div>
-            `).join("")}
+          <div class="section-card">
+            <div class="section-title">✿ ${sec.title}</div>
+            <div>${filtered.map((c) => `<span class="cmd-chip">${c}</span>`).join("")}</div>
           </div>
         `;
       }).join("");
-      wrap.innerHTML = html || `<div class="box-card" style="color:var(--muted);">No commands match "${q}".</div>`;
+      wrap.innerHTML = html || `<div class="box-card" style="color:var(--muted);">No matching commands.</div>`;
     }
 
-    async function copyPairCode() {
-      if (!latestPairCode) return;
+    async function copyCode() {
+      if (!latestCode) return;
       try {
-        await navigator.clipboard.writeText(latestPairCode);
-      } catch (_) {
-        const ta = document.createElement("textarea");
-        ta.value = latestPairCode;
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand("copy");
-        ta.remove();
-      }
-      const st = document.getElementById("copyNote");
-      if (st) st.textContent = "Copied!";
+        await navigator.clipboard.writeText(latestCode);
+      } catch (_) {}
+      const n = document.getElementById("copiedMsg");
+      if (n) n.textContent = "Copied!";
     }
 
-    async function requestPairCode() {
-      const phone = document.getElementById("phoneInput").value.trim();
-      const box = document.getElementById("pairBox");
+    async function getPairCode() {
+      const phone = document.getElementById("pairPhone").value.trim();
+      const box = document.getElementById("pairResult");
       const btn = document.getElementById("pairBtn");
       if (!phone) {
         box.innerHTML = `<span style="color:#fda4af;">Enter a valid phone number.</span>`;
         return;
       }
       btn.disabled = true;
-      box.innerHTML = `<span style="color:#f9a8d4;">Generating code...</span>`;
+      box.innerHTML = `<span style="color:#fde047;">Requesting pairing code...</span>`;
       try {
         const res = await fetch(`${API_BASE}/api/pair`, {
           method: "POST",
@@ -544,26 +389,82 @@
         });
         const data = await res.json();
         if (data?.ok && data?.code) {
-          latestPairCode = data.code;
+          latestCode = data.code;
           box.innerHTML = `
-            <div class="code-display">${data.code}</div>
+            <div class="code-out">${data.code}</div>
             <div style="display:flex;gap:8px;align-items:center;">
-              <button class="btn btn-copy" type="button" onclick="copyPairCode()">📋 Copy Code</button>
-              <span id="copyNote" style="font-size:0.82rem;color:#86efac;">Auto-copying...</span>
+              <button class="btn btn-copy" type="button" onclick="copyCode()">📋 Copy</button>
+              <span id="copiedMsg" style="font-size:0.82rem;color:#86efac;">Ready</span>
             </div>
           `;
-          copyPairCode();
         } else {
-          box.innerHTML = `<span style="color:#fda4af;">${data?.error || "Pairing failed"}</span>`;
+          box.innerHTML = `<span style="color:#fda4af;">${data?.error || "Failed"}</span>`;
         }
-      } catch (err) {
-        box.innerHTML = `<span style="color:#fda4af;">${err.message}</span>`;
+      } catch (e) {
+        box.innerHTML = `<span style="color:#fda4af;">${e.message}</span>`;
       } finally {
         btn.disabled = false;
       }
     }
 
-    renderCards();
+    const canvas = document.getElementById("blossomCanvas");
+    const ctx = canvas.getContext("2d");
+    let petals = [];
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+
+    function initPetals() {
+      const count = Math.min(42, Math.floor((window.innerWidth * window.innerHeight) / 24000) + 18);
+      petals = Array.from({ length: count }, () => ({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        r: 4 + Math.random() * 5,
+        vy: 0.7 + Math.random() * 1.4,
+        vx: -0.5 + Math.random() * 1.0,
+        rot: Math.random() * Math.PI * 2,
+        vRot: -0.03 + Math.random() * 0.06
+      }));
+    }
+
+    function drawPetals() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      for (const p of petals) {
+        p.x += p.vx + Math.sin(p.y * 0.015) * 0.45;
+        p.y += p.vy;
+        p.rot += p.vRot;
+        if (p.y > canvas.height + 12) {
+          p.y = -12;
+          p.x = Math.random() * canvas.width;
+        }
+        if (p.x < -12) p.x = canvas.width + 12;
+        if (p.x > canvas.width + 12) p.x = -12;
+
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.beginPath();
+        ctx.moveTo(0, -p.r);
+        ctx.quadraticCurveTo(p.r, 0, 0, p.r);
+        ctx.quadraticCurveTo(-p.r, 0, 0, -p.r);
+        ctx.fillStyle = "rgba(253, 164, 175, 0.72)";
+        ctx.fill();
+        ctx.restore();
+      }
+      requestAnimationFrame(drawPetals);
+    }
+
+    window.addEventListener("resize", () => {
+      resizeCanvas();
+      initPetals();
+    });
+
+    resizeCanvas();
+    initPetals();
+    drawPetals();
+    renderSections();
   </script>
 </body>
 </html>
