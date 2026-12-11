@@ -363,20 +363,6 @@ function unwrapAnyMessage(rawMsg) {
 function getTextFromMessage(msg) {
   const m = unwrapAnyMessage(msg?.message);
   if (!m) return "";
-
-  if (m.buttonsResponseMessage?.selectedButtonId) {
-    return m.buttonsResponseMessage.selectedButtonId.trim();
-  }
-  if (m.templateButtonReplyMessage?.selectedId) {
-    return m.templateButtonReplyMessage.selectedId.trim();
-  }
-  if (m.interactiveResponseMessage?.nativeFlowResponseMessage?.paramsJson) {
-    try {
-      const parsed = JSON.parse(m.interactiveResponseMessage.nativeFlowResponseMessage.paramsJson);
-      if (parsed?.id) return String(parsed.id).trim();
-    } catch (_) {}
-  }
-
   return (
     m.conversation ||
     m.extendedTextMessage?.text ||
@@ -583,61 +569,41 @@ function buildOwnerVCard() {
 
 function buildCategoryCard(sectionKey) {
   const sec = MENU_SECTIONS.find((s) => s.id === sectionKey);
-  if (!sec) return buildMainMenuCaption();
+  if (!sec) return buildStyledChannelMenuCard();
   let out = `╭─「 ✿ *${toFancyFont(sec.title)}* 」\n`;
   for (const cmdStr of sec.cmds) {
     out += `│ ❀ *${toFancyFont(cmdStr)}*\n`;
   }
-  out += `╰──────────────────────◉\nType *.menu* to return to main buttons.`;
+  out += `╰──────────────────────◉\nType *.menu* to view all categories.`;
   return out.trim();
 }
 
-function buildMainMenuCaption() {
+function buildStyledChannelMenuCard() {
   let out = `╭─「 🌸 *${toFancyFont(CHANNEL_NAME)}* 」\n`;
   out += `│ ✨ *${toFancyFont(BOT_NAME)}*\n`;
   out += `│ 🔗 ${CHANNEL_URL}\n`;
-  out += `╰──────────────────────◉\n\n`;
-  out += `Select a button or reply with a number:\n`;
-  out += `1️⃣ *Basic Commands* (.menu, .ping, .alive, .runtime, .info, .owner, .pair)\n`;
-  out += `2️⃣ *Tool Commands* (.vv, .pp, .fulldp, .sticker, .toimg, .ai, .link, .film, .quote, .calc)\n`;
-  out += `3️⃣ *Group Commands* (.promote, .demote, .tagall, .kick, .mute, .unmute, .antilink, .warn, .ginfo)\n`;
-  out += `4️⃣ *Owner & Links* (.owner)\n\n`;
-  out += `🌐 *Web App:* ${WEB_APP_URL}`;
+  out += `╰──────────────────────◉\n`;
+
+  for (const sec of MENU_SECTIONS) {
+    out += `\n╭─「 ✿ *${toFancyFont(sec.title)}* 」\n`;
+    for (const cmdStr of sec.cmds) {
+      out += `│ ❀ *${toFancyFont(cmdStr)}*\n`;
+    }
+    out += `╰──────────────────────◉`;
+  }
+
+  out += `\n╭─「 🌐 *${toFancyFont("Bot Web App")}* 」\n`;
+  out += `│ 🔗 ${WEB_APP_URL}\n`;
+  out += `╰──────────────────────◉`;
   return out.trim();
 }
 
-async function sendButtonMenu(sock, from, sectionKey = null) {
-  const caption = sectionKey ? buildCategoryCard(sectionKey) : buildMainMenuCaption();
-  const buttons = [
-    { buttonId: ".menu basic", buttonText: { displayText: "1. Basic" }, type: 1 },
-    { buttonId: ".menu tools", buttonText: { displayText: "2. Tools" }, type: 1 },
-    { buttonId: ".menu group", buttonText: { displayText: "3. Group" }, type: 1 },
-    { buttonId: ".owner", buttonText: { displayText: "4. Owner" }, type: 1 }
-  ];
-
-  const payload = fs.existsSync(MENU_IMAGE)
-    ? {
-        image: fs.readFileSync(MENU_IMAGE),
-        caption,
-        footer: BOT_NAME,
-        buttons,
-        headerType: 4
-      }
-    : {
-        text: caption,
-        footer: BOT_NAME,
-        buttons,
-        headerType: 1
-      };
-
-  try {
-    await sendTracked(sock, from, payload);
-  } catch (_) {
-    if (fs.existsSync(MENU_IMAGE)) {
-      await sendTracked(sock, from, { image: fs.readFileSync(MENU_IMAGE), caption });
-    } else {
-      await sendTracked(sock, from, { text: caption });
-    }
+async function sendMenuCard(sock, from, sectionKey = null) {
+  const menuCard = sectionKey ? buildCategoryCard(sectionKey) : buildStyledChannelMenuCard();
+  if (fs.existsSync(MENU_IMAGE)) {
+    await sendTracked(sock, from, { image: fs.readFileSync(MENU_IMAGE), caption: menuCard });
+  } else {
+    await sendTracked(sock, from, { text: menuCard });
   }
 }
 
@@ -847,23 +813,12 @@ async function startBotSession(phoneNumber, requestPairing = false) {
     const isFromLinkedAccount = Boolean(msg.key?.fromMe);
     const senderDigits = extractPhoneFromJid(msg.key?.participant || msg.key?.remoteJid || "");
 
-    const rawText = getTextFromMessage(msg);
+    const text = getTextFromMessage(msg);
     if (!from) return;
 
-    if (rawText) {
-      const removedByAntiLink = await handleAntiLinkInGroup(sock, msg, from, rawText, isFromLinkedAccount, senderDigits);
+    if (text) {
+      const removedByAntiLink = await handleAntiLinkInGroup(sock, msg, from, text, isFromLinkedAccount, senderDigits);
       if (removedByAntiLink) return;
-    }
-
-    let text = rawText;
-    if (!text.startsWith(".") && ["1", "2", "3", "4"].includes(text)) {
-      const quickMap = {
-        "1": ".menu basic",
-        "2": ".menu tools",
-        "3": ".menu group",
-        "4": ".owner"
-      };
-      text = quickMap[text];
     }
 
     if (!text || !text.startsWith(".")) return;
@@ -876,9 +831,9 @@ async function startBotSession(phoneNumber, requestPairing = false) {
       if (cmd === "menu") {
         const sub = argText.toLowerCase();
         if (["basic", "tools", "group"].includes(sub)) {
-          await sendButtonMenu(sock, from, sub);
+          await sendMenuCard(sock, from, sub);
         } else {
-          await sendButtonMenu(sock, from, null);
+          await sendMenuCard(sock, from, null);
         }
       } else if (cmd === "alive" || cmd === "runtime") {
         await sendTracked(sock, from, {
