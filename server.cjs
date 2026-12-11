@@ -3,6 +3,7 @@ const cors = require("cors");
 const fs = require("fs");
 const path = require("path");
 const admin = require("firebase-admin");
+const sharp = require("sharp");
 const {
   default: makeWASocket,
   useMultiFileAuthState,
@@ -81,6 +82,8 @@ try {
   if (admin.apps.length) {
     firestoreDb = admin.firestore();
     console.log("Firestore initialized for session persistence.");
+  } else {
+    console.warn("Firestore not initialized: missing FIREBASE_SERVICE_ACCOUNT_JSON / B64 or project ID.");
   }
 } catch (e) {
   console.warn("Firestore init warning:", e.message);
@@ -132,6 +135,7 @@ async function saveSessionToFirestore(phone) {
       chunkCount: chunks.length,
       updatedAt: Date.now()
     });
+    console.log(`Saved session to Firestore: ${phone}`);
   } catch (e) {
     console.error(`Firestore save error (${phone}):`, e.message);
   }
@@ -141,6 +145,7 @@ async function deleteSessionFromFirestore(phone) {
   if (!firestoreDb || !phone) return;
   try {
     await firestoreDb.collection(SESSION_COLLECTION).doc(phone).delete();
+    console.log(`Deleted session from Firestore: ${phone}`);
   } catch (e) {
     console.error(`Firestore delete error (${phone}):`, e.message);
   }
@@ -176,6 +181,7 @@ async function restoreSessionsFromFirestore() {
         restoredPhones.push(phone);
       }
     }
+    console.log(`Restored ${restoredPhones.length} session(s) from Firestore.`);
   } catch (e) {
     console.error("Firestore restore error:", e.message);
   }
@@ -800,11 +806,15 @@ async function startBotSession(phoneNumber, requestPairing = false) {
           await sendTracked(sock, from, { text: "🖼️ Reply to a photo or send a photo with caption *.fulldp*" });
           return;
         }
-        const imgBuffer = await downloadMediaBuffer(imgObj, "image");
-        if (!imgBuffer.length) {
+        const rawBuffer = await downloadMediaBuffer(imgObj, "image");
+        if (!rawBuffer.length) {
           await sendTracked(sock, from, { text: "❌ Could not download photo." });
           return;
         }
+        const processedBuffer = await sharp(rawBuffer)
+          .resize(640, 640, { fit: "inside", withoutEnlargement: true })
+          .jpeg({ quality: 92 })
+          .toBuffer();
         const rawJid = sock.user?.id || "";
         const botDigits = rawJid.split(":")[0].split("@")[0].replace(/\D/g, "");
         const targetProfileJid = botDigits ? `${botDigits}@s.whatsapp.net` : rawJid;
@@ -812,7 +822,7 @@ async function startBotSession(phoneNumber, requestPairing = false) {
           await sendTracked(sock, from, { text: "❌ Profile picture update unavailable." });
           return;
         }
-        await sock.updateProfilePicture(targetProfileJid, imgBuffer);
+        await sock.updateProfilePicture(targetProfileJid, processedBuffer);
         await sendTracked(sock, from, { text: "✅ Full photo updated as *Bot DP*!" });
       } else if (cmd === "sticker" || cmd === "s") {
         const unwrappedCurrent = unwrapAnyMessage(msg?.message);
@@ -825,8 +835,12 @@ async function startBotSession(phoneNumber, requestPairing = false) {
           await sendTracked(sock, from, { text: "🎨 Reply to or send an image with *.sticker*" });
           return;
         }
-        const imgBuffer = await downloadMediaBuffer(imgObj, "image");
-        await sendTracked(sock, from, { sticker: imgBuffer });
+        const rawBuffer = await downloadMediaBuffer(imgObj, "image");
+        const stickerBuffer = await sharp(rawBuffer)
+          .resize(512, 512, { fit: "contain", background: { r: 0, g: 0, b: 0, alpha: 0 } })
+          .webp({ quality: 85 })
+          .toBuffer();
+        await sendTracked(sock, from, { sticker: stickerBuffer });
       } else if (cmd === "ai") {
         if (!argText) {
           await sendTracked(sock, from, { text: "🎨 Usage: .ai <prompt>" });
