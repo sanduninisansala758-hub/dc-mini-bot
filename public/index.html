@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
-  <title>DC MINI BOT 0.0 — Card Carousel Console</title>
+  <title>DC MINI BOT 0.0 — Animated Console</title>
   <link rel="manifest" href="/manifest.json" />
   <meta name="theme-color" content="#060510" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -184,67 +184,43 @@
     }
     .search-input:focus { border-color: var(--cyan); box-shadow: 0 0 14px rgba(34, 211, 238, 0.22); }
 
-    .carousel-strip {
-      display: flex;
+    .grid-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(275px, 1fr));
       gap: 12px;
-      overflow-x: auto;
-      scroll-snap-type: x mandatory;
-      padding-bottom: 10px;
     }
-    .wa-card {
-      flex: 0 0 285px;
-      scroll-snap-align: start;
-      background: linear-gradient(170deg, rgba(24, 20, 46, 0.95), rgba(12, 10, 24, 0.96));
-      border: 1px solid rgba(34, 211, 238, 0.35);
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
       border-radius: 18px;
-      overflow: hidden;
-      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+      padding: 14px;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
     }
-    .wa-card-img {
-      width: 100%;
-      height: 122px;
-      object-fit: cover;
-      display: block;
-      border-bottom: 1px solid rgba(244, 114, 182, 0.28);
-    }
-    .wa-card-body { padding: 12px; }
-    .wa-card-title {
+    .card-head {
       font-family: "Orbitron", sans-serif;
-      font-size: 0.82rem;
+      font-size: 0.84rem;
       color: var(--pink);
-      margin-bottom: 6px;
-    }
-    .wa-meta {
-      font-family: "JetBrains Mono", monospace;
-      font-size: 0.72rem;
-      color: var(--cyan);
-      margin-bottom: 8px;
+      padding-bottom: 8px;
+      margin-bottom: 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
     }
     .cmd-row {
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 8px;
-      padding: 6px 8px;
-      border-radius: 9px;
-      background: rgba(255, 255, 255, 0.03);
-      margin-bottom: 5px;
-    }
-    .cmd-name { font-family: "JetBrains Mono", monospace; font-size: 0.76rem; font-weight: 700; color: var(--cyan); }
-    .cmd-desc { font-size: 0.85rem; color: #cbd5e1; text-align: right; }
-    .wa-action-btn {
-      display: block;
-      width: 100%;
-      text-align: center;
-      margin-top: 7px;
-      padding: 8px 10px;
+      padding: 7px 9px;
       border-radius: 10px;
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(244, 114, 182, 0.35);
-      font-family: "Orbitron", sans-serif;
-      font-size: 0.68rem;
-      color: #fff;
+      background: rgba(255, 255, 255, 0.03);
+      margin-bottom: 6px;
     }
+    .cmd-row:last-child { margin-bottom: 0; }
+    .cmd-name { font-family: "JetBrains Mono", monospace; font-size: 0.78rem; font-weight: 700; color: var(--cyan); white-space: nowrap; }
+    .cmd-desc { font-size: 0.88rem; color: #cbd5e1; text-align: right; }
 
     .box-card {
       background: var(--surface);
@@ -330,9 +306,9 @@
         <div class="banner-overlay"></div>
       </div>
       <div class="hero-body">
-        <div class="status-pill">● DC MINI BOT 0.0 • CAROUSEL CARDS</div>
+        <div class="status-pill">● DC MINI BOT 0.0 • ACTIVE</div>
         <h1 class="title">DC MINI BOT 0.0</h1>
-        <p class="subtitle">Developer: Cyber Dilishan (D. C. Dilah) • Swipeable Category Cards • Winner Cards</p>
+        <p class="subtitle">Developer: Cyber Dilishan (D. C. Dilah) • Channel Card Menu &amp; Winner Cards</p>
         <a class="ch-badge-link" href="https://whatsapp.com/channel/0029Vb9BAcI23n3Xew9aur1i" target="_blank" rel="noopener">
           𓆩♛𓆪 𝘿𝘾 𝗗𝗜𝗟𝗔𝗛𓆩♛𓆪 Channel ↗
         </a>
@@ -348,7 +324,7 @@
 
     <main id="panel-cards" class="panel active">
       <input id="searchBox" class="search-input" type="text" placeholder="Search command (fb, ig, tt, yt, joke, winner, film)..." oninput="renderCards()" />
-      <div id="cardsContainer" class="carousel-strip"></div>
+      <div id="cardsContainer" class="grid-cards"></div>
     </main>
 
     <main id="panel-pair" class="panel">
@@ -419,20 +395,18 @@
 
     const CATEGORIES = [
       {
-        code: "cat1",
         category: "CORE & CARDS",
         items: [
-          { cmd: "menu", desc: "Carousel menu" },
+          { cmd: "menu", desc: "Menu card" },
           { cmd: "winner", desc: "Winner card" },
-          { cmd: "alive", desc: "Bot status" },
-          { cmd: "ping", desc: "Ping speed" },
+          { cmd: "alive", desc: "Status" },
+          { cmd: "ping", desc: "Speed" },
           { cmd: "owner", desc: "Dev info" },
-          { cmd: "pair", desc: "Pair number" }
+          { cmd: "pair", desc: "Pair num" }
         ]
       },
       {
-        code: "cat2",
-        category: "DOWNLOAD & MEDIA",
+        category: "DOWNLOAD",
         items: [
           { cmd: "ytmp4", desc: "YT video" },
           { cmd: "song", desc: "Audio DL" },
@@ -448,10 +422,9 @@
         ]
       },
       {
-        code: "cat3",
         category: "FUN & GAMES",
         items: [
-          { cmd: "score", desc: "Cricket score" },
+          { cmd: "score", desc: "Cricket" },
           { cmd: "ship", desc: "Love %" },
           { cmd: "joke", desc: "Joke" },
           { cmd: "fact", desc: "Fact" },
@@ -464,7 +437,6 @@
         ]
       },
       {
-        code: "cat4",
         category: "CHANNEL & POLL",
         items: [
           { cmd: "follow", desc: "Follow ch" },
@@ -473,7 +445,6 @@
         ]
       },
       {
-        code: "cat5",
         category: "TOOLS & AI",
         items: [
           { cmd: "pp", desc: "Get DP" },
@@ -487,7 +458,6 @@
         ]
       },
       {
-        code: "cat6",
         category: "GROUP & FILM",
         items: [
           { cmd: "film", desc: "Film info" },
@@ -520,26 +490,20 @@
     function renderCards() {
       const q = (document.getElementById("searchBox")?.value || "").trim().toLowerCase();
       const wrap = document.getElementById("cardsContainer");
-      const html = CATEGORIES.map((cat, idx) => {
+      const html = CATEGORIES.map((cat) => {
         const list = q
           ? cat.items.filter((i) => i.cmd.toLowerCase().includes(q) || i.desc.toLowerCase().includes(q) || cat.category.toLowerCase().includes(q))
           : cat.items;
         if (!list.length) return "";
-        const preview = list.slice(0, 7);
         return `
-          <div class="wa-card">
-            <img class="wa-card-img" src="/menu.png" alt="${cat.category}" onerror="this.src='/banner.png'" />
-            <div class="wa-card-body">
-              <div class="wa-card-title">📦 ${cat.category}</div>
-              <div class="wa-meta">COMMANDS : ${list.length} • CARD : ${idx + 1}/${CATEGORIES.length}</div>
-              ${preview.map((item) => `
-                <div class="cmd-row">
-                  <span class="cmd-name">❀ .${item.cmd}</span>
-                  <span class="cmd-desc">${item.desc}</span>
-                </div>
-              `).join("")}
-              <div class="wa-action-btn">📂 .${cat.code} • 📜 .allcmds</div>
-            </div>
+          <div class="card">
+            <div class="card-head"><span>${cat.category}</span><span>${list.length}</span></div>
+            ${list.map((item) => `
+              <div class="cmd-row">
+                <span class="cmd-name">.${item.cmd}</span>
+                <span class="cmd-desc">${item.desc}</span>
+              </div>
+            `).join("")}
           </div>
         `;
       }).join("");

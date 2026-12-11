@@ -11,9 +11,7 @@ const {
   DisconnectReason,
   Browsers,
   delay,
-  downloadContentFromMessage,
-  generateWAMessageFromContent,
-  proto
+  downloadContentFromMessage
 } = require("@whiskeysockets/baileys");
 
 const app = express();
@@ -154,17 +152,17 @@ const COMMAND_CATEGORIES = [
     code: "cat1",
     category: "CORE & CARDS",
     items: [
-      { cmd: "menu", desc: "Carousel menu" },
+      { cmd: "menu", desc: "Menu card" },
       { cmd: "winner", desc: "Winner card" },
-      { cmd: "alive", desc: "Bot status" },
-      { cmd: "ping", desc: "Ping speed" },
+      { cmd: "alive", desc: "Status" },
+      { cmd: "ping", desc: "Speed" },
       { cmd: "owner", desc: "Dev info" },
-      { cmd: "pair", desc: "Pair number" }
+      { cmd: "pair", desc: "Pair num" }
     ]
   },
   {
     code: "cat2",
-    category: "DOWNLOAD & MEDIA",
+    category: "DOWNLOAD",
     items: [
       { cmd: "ytmp4", desc: "YT video" },
       { cmd: "song", desc: "Audio DL" },
@@ -183,7 +181,7 @@ const COMMAND_CATEGORIES = [
     code: "cat3",
     category: "FUN & GAMES",
     items: [
-      { cmd: "score", desc: "Cricket score" },
+      { cmd: "score", desc: "Cricket" },
       { cmd: "ship", desc: "Love %" },
       { cmd: "joke", desc: "Joke" },
       { cmd: "fact", desc: "Fact" },
@@ -824,26 +822,21 @@ function buildTopBotAndDevHeader() {
   );
 }
 
-function buildSingleStyledCardText(catObj, index, total) {
-  const preview = catObj.items.slice(0, 7);
-  const extra = Math.max(0, catObj.items.length - preview.length);
-  let out = `╭─「 📦 *${catObj.category}* 」\n`;
-  out += `│ 👑 *${BOT_NAME}* | *${OWNER_NAME}*\n`;
+function buildChannelCompactMenuCard() {
+  let out = `╭─「 📦 *${CHANNEL_NAME}* 」\n`;
+  out += `│ 🌸 *${BOT_NAME}* | *${OWNER_NAME}*\n`;
   out += `│ 🔗 ${CHANNEL_URL}\n`;
-  out += `│ 📦 *COMMANDS :* ${catObj.items.length}\n`;
-  out += `│ 🏷️ *CARD :* ${index + 1}/${total}\n`;
-  out += `╰─────────────────◉\n\n`;
-  out += `╭─「 ✨ *COMMANDS* 」\n`;
-  for (const row of preview) {
-    out += `│ ❀ \`.${row.cmd}\` — _${row.desc}_\n`;
-  }
-  if (extra > 0) {
-    out += `│ ➕ *${extra} MORE* ➔ \`.${catObj.code}\`\n`;
-  }
   out += `╰─────────────────◉\n`;
-  out += `👑 *${CHANNEL_NAME}* • SWIPE ➔\n`;
-  out += `↩️ *OPEN CATEGORY:* \`.${catObj.code}\`\n`;
-  out += `↩️ *ALL COMMANDS:* \`.allcmds\``;
+  for (const cat of COMMAND_CATEGORIES) {
+    out += `\n╭─「 ✨ *${cat.category}* 」\n`;
+    for (const row of cat.items) {
+      out += `│ ❀ \`.${row.cmd}\` — _${row.desc}_\n`;
+    }
+    out += `╰─────────────────◉`;
+  }
+  out += `\n╭─「 👑 *${OWNER_NAME}* 」\n`;
+  out += `│ 🔗 ${CHANNEL_URL}\n`;
+  out += `╰─────────────────◉`;
   return out.trim();
 }
 
@@ -854,22 +847,6 @@ function buildCategoryDetailCard(catObj) {
   out += `├──────────────────────\n`;
   for (const row of catObj.items) {
     out += `│ ❀ \`.${row.cmd}\` — _${row.desc}_\n`;
-  }
-  out += `╰━━ *${OWNER_NAME}* ━━╯`;
-  return out.trim();
-}
-
-function buildAllCommandsCard() {
-  let out = `╭━━ *${CHANNEL_NAME}* ━━╮\n`;
-  out += `│ 📜 *${BOT_NAME} — ALL COMMANDS*\n`;
-  out += `│ 🔗 ${CHANNEL_URL}\n`;
-  out += `├──────────────────────\n`;
-  for (const cat of COMMAND_CATEGORIES) {
-    out += `│ *${cat.category}*\n`;
-    for (const row of cat.items) {
-      out += `│ ❀ \`.${row.cmd}\` _(${row.desc})_\n`;
-    }
-    out += `├──────────────────────\n`;
   }
   out += `╰━━ *${OWNER_NAME}* ━━╯`;
   return out.trim();
@@ -896,85 +873,31 @@ async function sendTracked(sock, jid, content) {
   return sent;
 }
 
-async function sendCarouselMenu(sock, from) {
+async function sendMenuWithProfileAndChannelCard(sock, from) {
   await sendTracked(sock, from, { text: buildTopBotAndDevHeader() });
+
+  const ownerProfileText =
+    `👑 *OWNER PROFILE*\n` +
+    `• *Name:* ${OWNER_NAME}\n` +
+    `• *Role:* Software & Web Dev • Ethical Hacking Engineer\n` +
+    `• *Channel:* ${CHANNEL_NAME}\n` +
+    `• *Link:* ${CHANNEL_URL}`;
+
+  if (fs.existsSync(OWNER_IMAGE)) {
+    await sendTracked(sock, from, { image: fs.readFileSync(OWNER_IMAGE), caption: ownerProfileText });
+  } else {
+    await sendTracked(sock, from, { text: ownerProfileText });
+  }
+
   await sendTracked(sock, from, {
     contacts: { displayName: OWNER_NAME, contacts: [{ vcard: buildOwnerVCard() }] }
   });
 
-  const hasMenuImg = fs.existsSync(MENU_IMAGE);
-  const imgBuf = hasMenuImg ? fs.readFileSync(MENU_IMAGE) : null;
-
-  try {
-    if (imgBuf && typeof generateWAMessageFromContent === "function" && proto?.Message) {
-      const cards = [];
-      for (let i = 0; i < COMMAND_CATEGORIES.length; i++) {
-        const cat = COMMAND_CATEGORIES[i];
-        const preview = cat.items.slice(0, 7);
-        const extra = Math.max(0, cat.items.length - preview.length);
-        let bodyLines = `📦 COMMANDS : ${cat.items.length}\n🏷️ CARD : ${i + 1}/${COMMAND_CATEGORIES.length}\n🔗 ${CHANNEL_URL}\n\n`;
-        for (const row of preview) bodyLines += `❀ .${row.cmd}\n`;
-        if (extra > 0) bodyLines += `➕ ${extra} MORE ➔ .${cat.code}\n`;
-
-        cards.push({
-          header: proto.Message.InteractiveMessage.Header.create({
-            hasMediaAttachment: true,
-            imageMessage: (await sock.sendMessage(from, { image: imgBuf })).message.imageMessage
-          }),
-          body: proto.Message.InteractiveMessage.Body.create({ text: bodyLines.trim() }),
-          footer: proto.Message.InteractiveMessage.Footer.create({ text: `${CHANNEL_NAME} • SWIPE ➔` }),
-          nativeFlowMessage: proto.Message.InteractiveMessage.NativeFlowMessage.create({
-            buttons: [
-              {
-                name: "quick_reply",
-                buttonParamsJson: JSON.stringify({
-                  display_text: "📂 OPEN CATEGORY",
-                  id: `.${cat.code}`
-                })
-              },
-              {
-                name: "quick_reply",
-                buttonParamsJson: JSON.stringify({
-                  display_text: "📜 ALL COMMANDS",
-                  id: ".allcmds"
-                })
-              }
-            ]
-          })
-        });
-      }
-
-      const carouselMsg = generateWAMessageFromContent(
-        from,
-        {
-          viewOnceMessage: {
-            message: {
-              messageContextInfo: { deviceListMetadata: {}, deviceListMetadataVersion: 2 },
-              interactiveMessage: proto.Message.InteractiveMessage.create({
-                body: proto.Message.InteractiveMessage.Body.create({
-                  text: `╭─「 📦 *${BOT_NAME}* 」\n│ 👑 *${OWNER_NAME}*\n│ 🔗 ${CHANNEL_URL}\n╰─────────────────◉`
-                }),
-                footer: proto.Message.InteractiveMessage.Footer.create({ text: CHANNEL_NAME }),
-                carouselMessage: proto.Message.InteractiveMessage.CarouselMessage.create({ cards })
-              })
-            }
-          }
-        },
-        {}
-      );
-      await sock.relayMessage(from, carouselMsg.message, { messageId: carouselMsg.key.id });
-      return;
-    }
-  } catch (_) {}
-
-  for (let i = 0; i < COMMAND_CATEGORIES.length; i++) {
-    const textCard = buildSingleStyledCardText(COMMAND_CATEGORIES[i], i, COMMAND_CATEGORIES.length);
-    if (imgBuf) {
-      await sendTracked(sock, from, { image: imgBuf, caption: textCard });
-    } else {
-      await sendTracked(sock, from, { text: textCard });
-    }
-    await delay(250);
+  const menuCardText = buildChannelCompactMenuCard();
+  if (fs.existsSync(MENU_IMAGE)) {
+    await sendTracked(sock, from, { image: fs.readFileSync(MENU_IMAGE), caption: menuCardText });
+  } else {
+    await sendTracked(sock, from, { text: menuCardText });
   }
 }
 
@@ -1101,10 +1024,8 @@ async function startBotSession(phoneNumber, requestPairing = false) {
     const matchedCat = COMMAND_CATEGORIES.find((c) => c.code === cmd);
     if (matchedCat) {
       await sendTracked(sock, from, { text: buildCategoryDetailCard(matchedCat) });
-    } else if (cmd === "allcmds") {
-      await sendTracked(sock, from, { text: buildAllCommandsCard() });
-    } else if (cmd === "menu" || cmd === "help") {
-      await sendCarouselMenu(sock, from);
+    } else if (cmd === "menu" || cmd === "help" || cmd === "allcmds") {
+      await sendMenuWithProfileAndChannelCard(sock, from);
     } else if (cmd === "winner") {
       await sendTracked(sock, from, {
         text: buildWinnerChannelCard(argText || "Winner announcement")
