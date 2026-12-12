@@ -1,7 +1,7 @@
 {
   "name": "dc-mini-bot",
-  "version": "2.0.0",
-  "description": "DC MINI BOT 0.0 Clean WhatsApp Bot",
+  "version": "2.1.0",
+  "description": "DC MINI BOT 0.0 Full Edition",
   "main": "index.js",
   "scripts": {
     "start": "node index.js"
@@ -10,6 +10,7 @@
     "@whiskeysockets/baileys": "^6.7.16",
     "cors": "^2.8.5",
     "express": "^4.21.2",
-    "firebase-admin": "^13.0.1"
+    "firebase-admin": "^13.0.1",
+    "sharp": "^0.33.5"
   }
 }

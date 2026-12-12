@@ -2,103 +2,662 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>DC MINI BOT 0.0 — Fresh Base</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>DC MINI BOT 0.0 — Imperial Edition</title>
+  <meta name="theme-color" content="#090512" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=JetBrains+Mono:wght@400;600;700&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet" />
   <style>
+    :root {
+      --bg: #090512;
+      --card: rgba(24, 11, 38, 0.86);
+      --border: rgba(251, 113, 133, 0.36);
+      --blossom: #fda4af;
+      --rose: #fb7185;
+      --gold: #fcd34d;
+      --jade: #34d399;
+      --cyan: #67e8f9;
+      --emerald: #4ade80;
+      --danger: #f87171;
+      --text: #fff1f2;
+      --muted: #cbd5e1;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
     body {
-      font-family: system-ui, sans-serif;
-      background: #0d0718;
-      color: #fff;
-      display: flex;
-      justify-content: center;
-      padding: 24px;
+      min-height: 100vh;
+      font-family: "Rajdhani", sans-serif;
+      color: var(--text);
+      background: radial-gradient(circle at 50% 8%, #2e1147 0%, #140824 45%, var(--bg) 82%);
+      padding: 12px 12px 54px;
+      overflow-x: hidden;
+      position: relative;
     }
-    .card {
+    #blossomCanvas { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+    .app { max-width: 980px; margin: 0 auto; position: relative; z-index: 2; }
+    .hero {
+      background: linear-gradient(155deg, rgba(45, 16, 68, 0.92), rgba(14, 7, 24, 0.95));
+      border: 1px solid rgba(252, 211, 77, 0.38);
+      border-radius: 22px;
+      overflow: hidden;
+      box-shadow: 0 16px 38px rgba(0, 0, 0, 0.6), 0 0 30px rgba(251, 113, 133, 0.2);
+      margin-bottom: 14px;
+    }
+    .banner-wrap {
+      position: relative;
       width: 100%;
-      max-width: 460px;
-      background: #1a0f2e;
-      border: 1px solid #3c2366;
-      border-radius: 16px;
-      padding: 20px;
+      aspect-ratio: 16 / 7;
+      max-height: 250px;
+      background: linear-gradient(125deg, #3b1152, #5c164e, #0f2c38);
+      overflow: hidden;
     }
-    h1 { font-size: 1.3rem; margin-bottom: 6px; }
-    p { color: #cbbde6; font-size: 0.92rem; margin-bottom: 14px; }
-    .row { display: flex; gap: 8px; }
-    input {
-      flex: 1;
-      padding: 10px 12px;
-      border-radius: 10px;
-      border: 1px solid #4c2d80;
-      background: #110920;
-      color: #fff;
-      font-size: 1rem;
+    .banner-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .banner-shade {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(9, 5, 18, 0.12) 0%, rgba(9, 5, 18, 0.86) 100%);
+      pointer-events: none;
     }
-    button {
-      padding: 10px 16px;
-      border-radius: 10px;
-      border: none;
-      background: #a855f7;
+    .hero-content { padding: 14px 16px 18px; }
+    .pill {
+      display: inline-block;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.7rem;
+      color: var(--gold);
+      background: rgba(252, 211, 77, 0.14);
+      border: 1px solid rgba(252, 211, 77, 0.42);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+    .hero-title {
+      font-family: "Cinzel", serif;
+      font-size: clamp(1.35rem, 5.2vw, 2.15rem);
+      font-weight: 800;
+      background: linear-gradient(90deg, #ffe4e6, var(--blossom), var(--gold), var(--jade));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      line-height: 1.15;
+    }
+    .hero-sub { color: var(--muted); font-size: 0.98rem; margin-top: 6px; }
+    .links-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .link-chip {
+      text-decoration: none;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.74rem;
       color: #fff;
-      font-weight: 700;
+      background: rgba(251, 113, 133, 0.18);
+      border: 1px solid rgba(252, 211, 77, 0.38);
+      padding: 6px 11px;
+      border-radius: 10px;
       cursor: pointer;
     }
-    .code {
-      margin-top: 16px;
-      font-family: monospace;
-      font-size: 1.5rem;
-      letter-spacing: 0.14em;
-      color: #4ade80;
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 6px;
+      margin-bottom: 14px;
+      position: sticky;
+      top: 8px;
+      z-index: 20;
+      background: rgba(9, 5, 18, 0.88);
+      backdrop-filter: blur(12px);
+      padding: 6px;
+      border-radius: 16px;
+      border: 1px solid rgba(252, 211, 77, 0.16);
     }
-    .err { margin-top: 12px; color: #f87171; font-size: 0.9rem; }
+    .tab-btn {
+      font-family: "Cinzel", serif;
+      font-size: clamp(0.62rem, 2.4vw, 0.76rem);
+      font-weight: 700;
+      padding: 10px 4px;
+      border-radius: 11px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      color: #fff;
+      border-color: rgba(252, 211, 77, 0.52);
+      background: linear-gradient(135deg, rgba(251, 113, 133, 0.3), rgba(168, 85, 247, 0.26));
+    }
+    .panel { display: none; }
+    .panel.active { display: block; animation: fadeIn 0.22s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+    .search-input {
+      width: 100%;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.88rem;
+      padding: 12px 14px;
+      border-radius: 14px;
+      border: 1px solid rgba(253, 164, 175, 0.28);
+      background: rgba(14, 8, 25, 0.92);
+      color: #fff;
+      outline: none;
+      margin-bottom: 14px;
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(265px, 1fr)); gap: 12px; }
+    .section-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 14px;
+      backdrop-filter: blur(10px);
+    }
+    .section-title {
+      font-family: "Cinzel", serif;
+      font-size: 0.9rem;
+      color: var(--gold);
+      padding-bottom: 8px;
+      margin-bottom: 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .cmd-chip {
+      display: inline-block;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.8rem;
+      color: var(--cyan);
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(103, 232, 249, 0.24);
+      padding: 6px 10px;
+      border-radius: 9px;
+      margin: 0 6px 6px 0;
+    }
+    .box-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 16px;
+      max-width: 720px;
+      backdrop-filter: blur(10px);
+      margin-bottom: 14px;
+    }
+    .btn {
+      font-family: "Cinzel", serif;
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 10px 13px;
+      border-radius: 11px;
+      border: none;
+      cursor: pointer;
+    }
+    .btn-grad { background: linear-gradient(90deg, #fb7185, #d946ef, #eab308); color: #090512; }
+    .btn-copy { background: rgba(103, 232, 249, 0.16); color: var(--cyan); border: 1px solid rgba(103, 232, 249, 0.38); }
+    .btn-start { background: rgba(74, 222, 128, 0.2); color: var(--emerald); border: 1px solid rgba(74, 222, 128, 0.45); }
+    .btn-rm { background: rgba(248, 113, 113, 0.18); color: #fecaca; border: 1px solid rgba(248, 113, 113, 0.45); }
+    .code-out { font-family: "JetBrains Mono", monospace; font-size: 1.5rem; letter-spacing: 0.14em; color: var(--emerald); margin: 12px 0; }
+    .paired-list { display: grid; gap: 10px; margin-top: 12px; }
+    .paired-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      background: rgba(12, 8, 22, 0.88);
+      border: 1px solid rgba(253, 164, 175, 0.26);
+      border-radius: 14px;
+      padding: 12px 14px;
+    }
+    .paired-num { font-family: "JetBrains Mono", monospace; font-size: 0.92rem; font-weight: 700; color: #fff; }
+    .paired-meta { font-family: "JetBrains Mono", monospace; font-size: 0.74rem; color: var(--muted); margin-top: 4px; }
+    .active-badge { color: var(--emerald); font-weight: 700; }
+    .disc-badge { color: var(--danger); font-weight: 700; }
+    .action-group { display: flex; gap: 6px; flex-wrap: wrap; }
+    .login-msg { font-family: "JetBrains Mono", monospace; font-size: 0.78rem; margin-top: 8px; }
+    .profiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+    .profile-card {
+      background: linear-gradient(155deg, rgba(42, 16, 62, 0.92), rgba(14, 8, 25, 0.95));
+      border: 1px solid rgba(252, 211, 77, 0.36);
+      border-radius: 20px;
+      padding: 18px;
+      text-align: center;
+    }
+    .dp-ring {
+      width: 112px; height: 112px;
+      margin: 0 auto 12px;
+      border-radius: 50%;
+      padding: 3px;
+      background: linear-gradient(135deg, var(--rose), var(--gold), var(--jade));
+      cursor: zoom-in;
+    }
+    .dp-ring img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; background: #140c22; display: block; }
+    .modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(6, 3, 12, 0.92);
+      z-index: 60;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal.open { display: flex; }
+    .modal img { max-width: 100%; max-height: 86vh; border-radius: 16px; border: 1px solid var(--blossom); }
   </style>
 </head>
 <body>
-  <div class="card">
-    <h1>DC MINI BOT 0.0</h1>
-    <p>Clean fresh base • Enter phone number with country code (e.g. 94765529447)</p>
-    <div class="row">
-      <input id="phone" type="tel" placeholder="94765529447" />
-      <button id="btn" type="button" onclick="pairNow()">Get Code</button>
-    </div>
-    <div id="out"></div>
-  </div>
-  <script>
-    const BACKEND_URL = "https://dc-mini-bot-production-f248c583.up.railway.app";
+  <canvas id="blossomCanvas" aria-hidden="true"></canvas>
 
-    async function pairNow() {
-      const phone = document.getElementById("phone").value.trim();
-      const out = document.getElementById("out");
-      const btn = document.getElementById("btn");
+  <div class="app">
+    <header class="hero">
+      <div class="banner-wrap">
+        <img src="/banner.png" alt="DC MINI BOT 0.0 Banner" onerror="this.style.display='none'" />
+        <div class="banner-shade"></div>
+      </div>
+      <div class="hero-content">
+        <div class="pill">🏮 DC MINI BOT 0.0 • FULL EDITION</div>
+        <h1 class="hero-title">DC MINI BOT 0.0</h1>
+        <p class="hero-sub">Developer: Cyber Dilishan (D. C. Dilah) • Contact: +94 76 552 9447</p>
+        <div class="links-row">
+          <a class="link-chip" href="https://whatsapp.com/channel/0029Vb9BAcI23n3Xew9aur1i" target="_blank" rel="noopener">𓆩♛𓆪 𝘿𝘾 𝗗𝗜𝗟𝗔𝗛𓆩♛𓆪 Channel ↗</a>
+          <a class="link-chip" href="https://chat.whatsapp.com/Jk1R7GckPptJ0gbcjx6NPf?s=cl&p=a&iam=2" target="_blank" rel="noopener">WhatsApp Group ↗</a>
+          <button class="link-chip" type="button" onclick="copyViralInvite()">📋 Copy Viral Invite</button>
+        </div>
+        <div id="viralToast" style="font-family:'JetBrains Mono',monospace;font-size:0.75rem;color:var(--jade);margin-top:6px;"></div>
+      </div>
+    </header>
+
+    <nav class="tabs">
+      <button class="tab-btn active" data-tab="menu" onclick="setTab('menu')">Menu</button>
+      <button class="tab-btn" data-tab="pair" onclick="setTab('pair')">Pair</button>
+      <button class="tab-btn" data-tab="owner" onclick="setTab('owner')">Owner</button>
+      <button class="tab-btn" data-tab="media" onclick="setTab('media')">Media</button>
+      <button class="tab-btn" data-tab="admin" onclick="setTab('admin')">Admin</button>
+    </nav>
+
+    <main id="panel-menu" class="panel active">
+      <input id="cmdSearch" class="search-input" type="text" placeholder="Filter commands (.menu, .share, .vv, .pp, .fulldp, .sticker, .time, .weather)..." oninput="renderSections()" />
+      <div id="sectionsGrid" class="grid"></div>
+    </main>
+
+    <main id="panel-pair" class="panel">
+      <div class="box-card">
+        <h2 style="font-family:Cinzel,serif;font-size:1rem;color:var(--gold);margin-bottom:8px;">PAIR YOUR NUMBER</h2>
+        <p style="color:var(--muted);margin-bottom:12px;">Enter WhatsApp number with country code (e.g. <code>94765529447</code>) or use <code>.pair</code> on WhatsApp.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <input id="pairPhone" class="search-input" type="tel" placeholder="94765529447" style="margin-bottom:0;flex:1;min-width:180px;" />
+          <button id="pairBtn" class="btn btn-grad" type="button" onclick="getPairCode()">Get Code</button>
+        </div>
+        <div id="pairResult" style="margin-top:12px;"></div>
+      </div>
+    </main>
+
+    <main id="panel-owner" class="panel">
+      <div class="profiles">
+        <div class="profile-card">
+          <div class="dp-ring" onclick="openZoom('/owner.png')">
+            <img src="/owner.png" alt="Owner Image" onerror="this.src='/menu.png'" />
+          </div>
+          <h2 style="font-family:Cinzel,serif;font-size:1.1rem;color:var(--gold);">Cyber Dilishan (D. C. Dilah)</h2>
+          <p style="color:var(--cyan);font-family:'JetBrains Mono',monospace;font-size:0.78rem;margin:6px 0;">+94 76 552 9447</p>
+          <p style="color:var(--muted);">Creator of DC MINI BOT 0.0 • Official Channel &amp; Group</p>
+        </div>
+        <div class="profile-card">
+          <div class="dp-ring" onclick="openZoom('/team.png')">
+            <img src="/team.png" alt="Team Image" onerror="this.src='/banner.png'" />
+          </div>
+          <h2 style="font-family:Cinzel,serif;font-size:1.1rem;color:var(--blossom);">DC Team &amp; Imperial Theme</h2>
+          <p style="color:var(--gold);font-family:'JetBrains Mono',monospace;font-size:0.78rem;margin:6px 0;">DC MINI BOT 0.0</p>
+          <p style="color:var(--muted);">Full command suite, view-once &amp; DP tools, group moderation &amp; channel growth.</p>
+        </div>
+      </div>
+    </main>
+
+    <main id="panel-media" class="panel">
+      <div class="profiles">
+        <div class="profile-card">
+          <div class="dp-ring" onclick="openZoom('/menu.png')">
+            <img src="/menu.png" alt="Menu Image" onerror="this.src='/banner.png'" />
+          </div>
+          <h2 style="font-family:Cinzel,serif;font-size:1rem;color:var(--gold);">Menu Image</h2>
+          <p style="color:var(--muted);margin-top:6px;">Tap image to zoom full screen.</p>
+        </div>
+        <div class="profile-card">
+          <div class="dp-ring" onclick="openZoom('/owner.png')">
+            <img src="/owner.png" alt="Owner Image" onerror="this.src='/menu.png'" />
+          </div>
+          <h2 style="font-family:Cinzel,serif;font-size:1rem;color:var(--blossom);">Owner Image</h2>
+          <p style="color:var(--muted);margin-top:6px;">Tap image to zoom full screen.</p>
+        </div>
+        <div class="profile-card">
+          <div class="dp-ring" onclick="openZoom('/team.png')">
+            <img src="/team.png" alt="Team Image" onerror="this.src='/banner.png'" />
+          </div>
+          <h2 style="font-family:Cinzel,serif;font-size:1rem;color:var(--jade);">Team Image</h2>
+          <p style="color:var(--muted);margin-top:6px;">Tap image to zoom full screen.</p>
+        </div>
+      </div>
+    </main>
+
+    <main id="panel-admin" class="panel">
+      <div id="adminLoginCard" class="box-card">
+        <h2 style="font-family:Cinzel,serif;font-size:1rem;color:var(--gold);margin-bottom:8px;">ADMIN PANEL LOGIN</h2>
+        <p style="color:var(--muted);margin-bottom:12px;">Enter your authorized Admin Email to manage Firestore sessions.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <input id="adminLoginEmail" class="search-input" type="email" placeholder="admin@example.com" style="margin-bottom:0;flex:1;min-width:200px;" />
+          <button id="adminLoginBtn" class="btn btn-grad" type="button" onclick="loginAdmin()">Login</button>
+        </div>
+        <div id="adminLoginMsg" class="login-msg" style="color:var(--muted);"></div>
+      </div>
+
+      <div id="adminDashboardCard" class="box-card" style="display:none;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+          <div>
+            <h2 style="font-family:Cinzel,serif;font-size:1rem;color:var(--cyan);">FIRESTORE SESSION ACCOUNTS</h2>
+            <div id="loggedInAdminLabel" style="font-family:'JetBrains Mono',monospace;font-size:0.74rem;color:var(--emerald);margin-top:4px;"></div>
+          </div>
+          <button class="btn btn-copy" type="button" onclick="logoutAdmin()">Logout</button>
+        </div>
+        <div id="adminActionStatus" style="font-family:'JetBrains Mono',monospace;font-size:0.76rem;color:var(--gold);margin-bottom:8px;"></div>
+        <div id="adminSessionList" class="paired-list"></div>
+      </div>
+    </main>
+  </div>
+
+  <div id="zoomModal" class="modal" onclick="closeZoom()">
+    <img id="zoomImg" src="" alt="Full Preview" />
+  </div>
+
+  <script>
+    const API_BASE = "https://dc-mini-bot-production-f248c583.up.railway.app";
+    const CHANNEL_LINK = "https://whatsapp.com/channel/0029Vb9BAcI23n3Xew9aur1i";
+    const GROUP_LINK = "https://chat.whatsapp.com/Jk1R7GckPptJ0gbcjx6NPf?s=cl&p=a&iam=2";
+    let latestCode = "";
+    let sessionsData = [];
+    let verifiedAdminEmail = "";
+
+    const SECTIONS = [
+      { title: "Basic & Growth", cmds: [".menu", ".ping", ".alive", ".runtime", ".info", ".owner", ".pair", ".share", ".invite"] },
+      { title: "Tool Commands", cmds: [".vv", ".pp", ".fulldp", ".sticker", ".toimg", ".ai", ".link", ".film", ".quote", ".calc", ".time", ".weather"] },
+      { title: "Group Commands", cmds: [".promote", ".demote", ".tagall", ".kick", ".mute", ".unmute", ".antilink", ".warn", ".ginfo", ".welcome"] }
+    ];
+
+    async function copyViralInvite() {
+      const msg =
+        `🌸 *𓆩♛𓆪 𝘿𝘾 𝗗𝗜𝗟𝗔𝗛𓆩♛𓆪*\n` +
+        `🏮 *DC MINI BOT 0.0 — Imperial Edition*\n` +
+        `⚡ Pair your WhatsApp & use .menu, .vv, .pp, .fulldp, .sticker, .ai & group commands!\n` +
+        `🌐 Pair App: ${window.location.origin}\n` +
+        `📢 Channel: ${CHANNEL_LINK}\n` +
+        `👥 Group: ${GROUP_LINK}`;
+      try { await navigator.clipboard.writeText(msg); } catch (_) {}
+      const toast = document.getElementById("viralToast");
+      if (toast) toast.textContent = "Viral channel invite copied!";
+    }
+
+    function setTab(name) {
+      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
+      document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("active", p.id === `panel-${name}`));
+      if (name === "admin" && verifiedAdminEmail) fetchAdminSessions();
+    }
+
+    function openZoom(src) {
+      document.getElementById("zoomImg").src = src;
+      document.getElementById("zoomModal").classList.add("open");
+    }
+
+    function closeZoom() {
+      document.getElementById("zoomModal").classList.remove("open");
+    }
+
+    function setAdminStatusText(msg, isErr = false) {
+      const el = document.getElementById("adminActionStatus");
+      if (!el) return;
+      el.textContent = msg || "";
+      el.style.color = isErr ? "var(--danger)" : "var(--gold)";
+    }
+
+    function renderAdminSessionList() {
+      const wrap = document.getElementById("adminSessionList");
+      if (!wrap || !verifiedAdminEmail) return;
+      if (!sessionsData.length) {
+        wrap.innerHTML = `<div style="color:var(--muted);font-size:0.92rem;">No Firestore session accounts found.</div>`;
+        return;
+      }
+      wrap.innerHTML = sessionsData.map((s) => {
+        const isActive = Boolean(s.active || s.status === "connected");
+        const badge = isActive
+          ? `<span class="active-badge">ACTIVE</span>`
+          : `<span class="disc-badge">DISCONNECTED</span>`;
+        const detail = s.reason ? `<div class="paired-meta">${s.reason}</div>` : "";
+        const activateBtn = !isActive
+          ? `<button class="btn btn-start" type="button" onclick="adminActivateSession('${s.phone}')">ACTIVE</button>`
+          : "";
+        return `
+          <div class="paired-item">
+            <div>
+              <div class="paired-num">+${s.phone}</div>
+              <div class="paired-meta">Status: ${badge}</div>
+              ${detail}
+            </div>
+            <div class="action-group">
+              ${activateBtn}
+              <button class="btn btn-rm" type="button" onclick="adminRemoveSession('${s.phone}')">REMOVE</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function syncAdminView() {
+      const loginCard = document.getElementById("adminLoginCard");
+      const dashCard = document.getElementById("adminDashboardCard");
+      const label = document.getElementById("loggedInAdminLabel");
+      if (verifiedAdminEmail) {
+        if (loginCard) loginCard.style.display = "none";
+        if (dashCard) dashCard.style.display = "block";
+        if (label) label.textContent = `Logged in as: ${verifiedAdminEmail}`;
+        renderAdminSessionList();
+      } else {
+        if (loginCard) loginCard.style.display = "block";
+        if (dashCard) dashCard.style.display = "none";
+      }
+    }
+
+    async function loginAdmin() {
+      const input = document.getElementById("adminLoginEmail");
+      const msg = document.getElementById("adminLoginMsg");
+      const email = String(input?.value || "").trim().toLowerCase();
+      if (!email) {
+        if (msg) { msg.textContent = "Please enter an admin email."; msg.style.color = "var(--danger)"; }
+        return;
+      }
+      if (msg) { msg.textContent = "Verifying admin email..."; msg.style.color = "var(--gold)"; }
+      try {
+        const res = await fetch(`${API_BASE}/api/admin/login`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email })
+        });
+        const data = JSON.parse(await res.text());
+        if (data?.ok) {
+          verifiedAdminEmail = data.email || email;
+          if (Array.isArray(data.sessions)) sessionsData = data.sessions;
+          if (msg) msg.textContent = "";
+          syncAdminView();
+        } else {
+          verifiedAdminEmail = "";
+          syncAdminView();
+          if (msg) { msg.textContent = data?.error || "Access denied."; msg.style.color = "var(--danger)"; }
+        }
+      } catch (e) {
+        if (msg) { msg.textContent = e.message || "Login failed."; msg.style.color = "var(--danger)"; }
+      }
+    }
+
+    function logoutAdmin() {
+      verifiedAdminEmail = "";
+      sessionsData = [];
+      const inp = document.getElementById("adminLoginEmail");
+      if (inp) inp.value = "";
+      syncAdminView();
+    }
+
+    async function adminActivateSession(phone) {
+      if (!verifiedAdminEmail) return;
+      setAdminStatusText(`Starting session +${phone}...`, false);
+      try {
+        const res = await fetch(`${API_BASE}/api/admin/session/start`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-admin-email": verifiedAdminEmail },
+          body: JSON.stringify({ phone })
+        });
+        const data = await res.json();
+        if (data?.ok) {
+          if (Array.isArray(data.sessions)) sessionsData = data.sessions;
+          setAdminStatusText(`Start triggered for +${phone}.`, false);
+          renderAdminSessionList();
+        } else {
+          setAdminStatusText(data?.error || `Failed to start +${phone}`, true);
+        }
+      } catch (e) {
+        setAdminStatusText(e.message || `Network error starting +${phone}`, true);
+      }
+    }
+
+    async function adminRemoveSession(phone) {
+      if (!verifiedAdminEmail) return;
+      setAdminStatusText(`Removing session +${phone}...`, false);
+      try {
+        const res = await fetch(`${API_BASE}/api/session/${encodeURIComponent(phone)}`, {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json", "x-admin-email": verifiedAdminEmail }
+        });
+        const data = await res.json();
+        if (data?.ok && Array.isArray(data.sessions)) {
+          sessionsData = data.sessions;
+          setAdminStatusText(`Removed +${phone}.`, false);
+          renderAdminSessionList();
+        } else {
+          setAdminStatusText(data?.error || `Failed to remove +${phone}`, true);
+        }
+      } catch (e) {
+        setAdminStatusText(e.message || `Network error removing +${phone}`, true);
+      }
+    }
+
+    async function fetchAdminSessions() {
+      if (!verifiedAdminEmail) return;
+      try {
+        const res = await fetch(`${API_BASE}/api/admin/sessions`, {
+          headers: { "x-admin-email": verifiedAdminEmail }
+        });
+        const data = await res.json();
+        if (data?.ok && Array.isArray(data.sessions)) {
+          sessionsData = data.sessions;
+          renderAdminSessionList();
+        }
+      } catch (_) {}
+    }
+
+    function renderSections() {
+      const q = (document.getElementById("cmdSearch")?.value || "").trim().toLowerCase();
+      const wrap = document.getElementById("sectionsGrid");
+      const html = SECTIONS.map((sec) => {
+        const filtered = q
+          ? sec.cmds.filter((c) => c.toLowerCase().includes(q) || sec.title.toLowerCase().includes(q))
+          : sec.cmds;
+        if (!filtered.length) return "";
+        return `
+          <div class="section-card">
+            <div class="section-title">🏮 ${sec.title}</div>
+            <div>${filtered.map((c) => `<span class="cmd-chip">${c}</span>`).join("")}</div>
+          </div>
+        `;
+      }).join("");
+      wrap.innerHTML = html || `<div class="box-card" style="color:var(--muted);">No matching commands.</div>`;
+    }
+
+    async function copyCode() {
+      if (!latestCode) return;
+      try { await navigator.clipboard.writeText(latestCode); } catch (_) {}
+      const n = document.getElementById("copiedMsg");
+      if (n) n.textContent = "Copied!";
+    }
+
+    async function getPairCode() {
+      const phone = document.getElementById("pairPhone").value.trim();
+      const box = document.getElementById("pairResult");
+      const btn = document.getElementById("pairBtn");
       if (!phone) {
-        out.innerHTML = `<div class="err">Please enter a phone number.</div>`;
+        box.innerHTML = `<span style="color:#fda4af;">Enter a valid phone number.</span>`;
         return;
       }
       btn.disabled = true;
-      out.innerHTML = `<div style="margin-top:12px;color:#fde047;">Generating code...</div>`;
+      box.innerHTML = `<span style="color:#fde047;">Requesting pairing code...</span>`;
       try {
-        const res = await fetch(`${BACKEND_URL}/api/pair`, {
+        const res = await fetch(`${API_BASE}/api/pair`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ phone })
         });
-        const raw = await res.text();
+        const rawText = await res.text();
         let data = null;
-        try {
-          data = JSON.parse(raw);
-        } catch (_) {
-          throw new Error("Server returned HTML instead of JSON. Check if the backend server is running.");
+        try { data = JSON.parse(rawText); } catch (_) {
+          throw new Error("Backend did not return valid JSON. Check server status.");
         }
         if (data?.ok && data?.code) {
-          out.innerHTML = `<div class="code">${data.code}</div>`;
+          latestCode = data.code;
+          if (verifiedAdminEmail) fetchAdminSessions();
+          box.innerHTML = `
+            <div class="code-out">${data.code}</div>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <button class="btn btn-copy" type="button" onclick="copyCode()">📋 Copy</button>
+              <span id="copiedMsg" style="font-size:0.82rem;color:#86efac;">Ready</span>
+            </div>
+          `;
         } else {
-          out.innerHTML = `<div class="err">${data?.error || "Failed to get code"}</div>`;
+          box.innerHTML = `<span style="color:#fda4af;">${data?.error || "Pairing code request failed."}</span>`;
         }
       } catch (e) {
-        out.innerHTML = `<div class="err">${e.message || "Network error"}</div>`;
+        box.innerHTML = `<span style="color:#fda4af;">${e.message || "Network error"}</span>`;
       } finally {
         btn.disabled = false;
       }
     }
+
+    const canvas = document.getElementById("blossomCanvas");
+    const ctx = canvas.getContext("2d");
+    let petals = [];
+    function resizeCanvas() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+    function initPetals() {
+      const count = Math.min(40, Math.floor((window.innerWidth * window.innerHeight) / 24000) + 16);
+      petals = Array.from({ length: count }, () => ({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        r: 4 + Math.random() * 5,
+        vy: 0.7 + Math.random() * 1.4,
+        vx: -0.5 + Math.random() * 1.0,
+        rot: Math.random() * Math.PI * 2,
+        vRot: -0.03 + Math.random() * 0.06
+      }));
+    }
+    function drawPetals() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      for (const p of petals) {
+        p.x += p.vx + Math.sin(p.y * 0.015) * 0.45;
+        p.y += p.vy;
+        p.rot += p.vRot;
+        if (p.y > canvas.height + 12) { p.y = -12; p.x = Math.random() * canvas.width; }
+        if (p.x < -12) p.x = canvas.width + 12;
+        if (p.x > canvas.width + 12) p.x = -12;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.beginPath();
+        ctx.moveTo(0, -p.r);
+        ctx.quadraticCurveTo(p.r, 0, 0, p.r);
+        ctx.quadraticCurveTo(-p.r, 0, 0, -p.r);
+        ctx.fillStyle = "rgba(253, 164, 175, 0.75)";
+        ctx.fill();
+        ctx.restore();
+      }
+      requestAnimationFrame(drawPetals);
+    }
+    window.addEventListener("resize", () => { resizeCanvas(); initPetals(); });
+    resizeCanvas(); initPetals(); drawPetals(); renderSections(); syncAdminView();
+    setInterval(fetchAdminSessions, 15000);
   </script>
 </body>
 </html>
