@@ -383,7 +383,7 @@
   </div>
 
   <script>
-    const API_BASE = window.location.origin;
+    const API_BASE = "https://dc-mini-bot-production-f248c583.up.railway.app";
     const CHANNEL_LINK = "https://whatsapp.com/channel/0029Vb9BAcI23n3Xew9aur1i";
     const GROUP_LINK = "https://chat.whatsapp.com/Jk1R7GckPptJ0gbcjx6NPf?s=cl&p=a&iam=2";
     let latestCode = "";
@@ -494,7 +494,13 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ email })
         });
-        const data = await res.json();
+        const rawText = await res.text();
+        let data = null;
+        try {
+          data = JSON.parse(rawText);
+        } catch (_) {
+          throw new Error("Backend did not return valid JSON. Check Railway server status.");
+        }
         if (data?.ok) {
           verifiedAdminEmail = data.email || email;
           if (Array.isArray(data.sessions)) sessionsData = data.sessions;
@@ -618,7 +624,13 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ phone })
         });
-        const data = await res.json();
+        const rawText = await res.text();
+        let data = null;
+        try {
+          data = JSON.parse(rawText);
+        } catch (_) {
+          throw new Error("Backend did not return valid JSON. Check Railway server status.");
+        }
         if (data?.ok && data?.code) {
           latestCode = data.code;
           if (verifiedAdminEmail) fetchAdminSessions();
