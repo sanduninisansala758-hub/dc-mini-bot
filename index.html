@@ -373,6 +373,7 @@
           </div>
           <button class="btn btn-copy" type="button" onclick="logoutAdmin()">Logout</button>
         </div>
+        <div id="adminActionStatus" style="font-family:'JetBrains Mono',monospace;font-size:0.76rem;color:var(--gold);margin-bottom:8px;"></div>
         <div id="adminSessionList" class="paired-list"></div>
       </div>
     </main>
@@ -426,6 +427,13 @@
       document.getElementById("zoomModal").classList.remove("open");
     }
 
+    function setAdminStatusText(msg, isErr = false) {
+      const el = document.getElementById("adminActionStatus");
+      if (!el) return;
+      el.textContent = msg || "";
+      el.style.color = isErr ? "var(--danger)" : "var(--gold)";
+    }
+
     function renderAdminSessionList() {
       const wrap = document.getElementById("adminSessionList");
       if (!wrap || !verifiedAdminEmail) return;
@@ -438,6 +446,10 @@
         const badge = isActive
           ? `<span class="active-badge">ACTIVE</span>`
           : `<span class="disc-badge">DISCONNECTED</span>`;
+        const is401 = String(s.reason || "").includes("401");
+        const hint = is401
+          ? `<div class="paired-meta" style="color:var(--blossom);">401 loggedOut sessions cannot reconnect with old creds. Use PAIR tab for a fresh link code, then REMOVE old entry.</div>`
+          : "";
         const detail = s.reason ? `<div class="paired-meta">${s.reason}</div>` : "";
         const activateBtn = !isActive
           ? `<button class="btn btn-start" type="button" onclick="adminActivateSession('${s.phone}')">ACTIVE</button>`
@@ -448,6 +460,7 @@
               <div class="paired-num">+${s.phone}</div>
               <div class="paired-meta">Status: ${badge}</div>
               ${detail}
+              ${hint}
             </div>
             <div class="action-group">
               ${activateBtn}
@@ -532,6 +545,7 @@
 
     async function adminActivateSession(phone) {
       if (!verifiedAdminEmail) return;
+      setAdminStatusText(`Starting session +${phone}...`, false);
       try {
         const res = await fetch(`${API_BASE}/api/admin/session/start`, {
           method: "POST",
@@ -542,15 +556,21 @@
           body: JSON.stringify({ phone })
         });
         const data = await res.json();
-        if (data?.ok && Array.isArray(data.sessions)) {
-          sessionsData = data.sessions;
+        if (data?.ok) {
+          if (Array.isArray(data.sessions)) sessionsData = data.sessions;
+          setAdminStatusText(`Start triggered for +${phone}. If status stays 401 DISCONNECTED, pair a fresh code in PAIR tab.`, false);
           renderAdminSessionList();
+        } else {
+          setAdminStatusText(data?.error || `Failed to start +${phone}`, true);
         }
-      } catch (_) {}
+      } catch (e) {
+        setAdminStatusText(e.message || `Network error starting +${phone}`, true);
+      }
     }
 
     async function adminRemoveSession(phone) {
       if (!verifiedAdminEmail) return;
+      setAdminStatusText(`Removing session +${phone}...`, false);
       try {
         const res = await fetch(`${API_BASE}/api/session/${encodeURIComponent(phone)}`, {
           method: "DELETE",
@@ -562,9 +582,14 @@
         const data = await res.json();
         if (data?.ok && Array.isArray(data.sessions)) {
           sessionsData = data.sessions;
+          setAdminStatusText(`Removed +${phone}.`, false);
           renderAdminSessionList();
+        } else {
+          setAdminStatusText(data?.error || `Failed to remove +${phone}`, true);
         }
-      } catch (_) {}
+      } catch (e) {
+        setAdminStatusText(e.message || `Network error removing +${phone}`, true);
+      }
     }
 
     async function fetchAdminSessions() {
