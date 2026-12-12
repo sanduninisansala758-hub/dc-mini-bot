@@ -3,6 +3,7 @@ const cors = require("cors");
 const fs = require("fs");
 const path = require("path");
 const admin = require("firebase-admin");
+const sharp = require("sharp");
 const {
   default: makeWASocket,
   useMultiFileAuthState,
@@ -12,14 +13,6 @@ const {
   delay,
   downloadContentFromMessage
 } = require("@whiskeysockets/baileys");
-
-let sharpLib = null;
-try {
-  sharpLib = require("sharp");
-  console.log("sharp image library loaded.");
-} catch (e) {
-  console.warn("sharp not available, using raw buffer fallback:", e.message);
-}
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -215,18 +208,18 @@ function toFancyFont(str) {
 const MENU_SECTIONS = [
   {
     id: "basic",
-    title: "Basic & Growth",
-    cmds: [".menu", ".ping", ".alive", ".runtime", ".info", ".owner", ".pair", ".share", ".invite"]
+    title: "Basic Commands",
+    cmds: [".menu", ".ping", ".alive", ".runtime", ".info", ".owner", ".pair"]
   },
   {
     id: "tools",
     title: "Tool Commands",
-    cmds: [".vv", ".pp", ".fulldp", ".sticker", ".toimg", ".ai", ".link", ".film", ".quote", ".calc", ".time", ".weather"]
+    cmds: [".vv", ".pp", ".fulldp", ".sticker", ".toimg", ".ai", ".link", ".film", ".quote", ".calc"]
   },
   {
     id: "group",
     title: "Group Commands",
-    cmds: [".promote", ".demote", ".tagall", ".kick", ".mute", ".unmute", ".antilink", ".warn", ".ginfo", ".welcome"]
+    cmds: [".promote", ".demote", ".tagall", ".kick", ".mute", ".unmute", ".antilink", ".warn", ".ginfo"]
   }
 ];
 
@@ -240,7 +233,6 @@ function loadState() {
         autoStatusView: true,
         autoStatusReply: true,
         antiLinkEnabled: parsed.antiLinkEnabled !== false,
-        welcomeEnabled: parsed.welcomeEnabled !== false,
         statusReplyText: parsed.statusReplyText || "✨ Status viewed by DC MINI BOT 0.0!"
       };
     }
@@ -251,7 +243,6 @@ function loadState() {
     autoStatusView: true,
     autoStatusReply: true,
     antiLinkEnabled: true,
-    welcomeEnabled: true,
     statusReplyText: "✨ Status viewed by DC MINI BOT 0.0!"
   };
 }
@@ -289,18 +280,6 @@ function formatUptime(ms) {
   const m = Math.floor((totalSec % 3600) / 60);
   const s = totalSec % 60;
   return `${h}h ${m}m ${s}s`;
-}
-
-function formatSriLankaTime() {
-  try {
-    return new Intl.DateTimeFormat("si-LK", {
-      timeZone: "Asia/Colombo",
-      dateStyle: "full",
-      timeStyle: "medium"
-    }).format(new Date());
-  } catch (_) {
-    return new Date().toISOString();
-  }
 }
 
 function containsLink(text) {
@@ -384,6 +363,20 @@ function unwrapAnyMessage(rawMsg) {
 function getTextFromMessage(msg) {
   const m = unwrapAnyMessage(msg?.message);
   if (!m) return "";
+
+  if (m.buttonsResponseMessage?.selectedButtonId) {
+    return m.buttonsResponseMessage.selectedButtonId.trim();
+  }
+  if (m.templateButtonReplyMessage?.selectedId) {
+    return m.templateButtonReplyMessage.selectedId.trim();
+  }
+  if (m.interactiveResponseMessage?.nativeFlowResponseMessage?.paramsJson) {
+    try {
+      const parsed = JSON.parse(m.interactiveResponseMessage.nativeFlowResponseMessage.paramsJson);
+      if (parsed?.id) return String(parsed.id).trim();
+    } catch (_) {}
+  }
+
   return (
     m.conversation ||
     m.extendedTextMessage?.text ||
@@ -577,21 +570,6 @@ async function fetchFilmInfo(query) {
   return { title: q, year: "N/A", genre: "Film", rating: "N/A", plot: `Film query: ${q}`, poster: null };
 }
 
-async function fetchWeatherSummary(cityInput) {
-  const city = String(cityInput || "Colombo").trim() || "Colombo";
-  try {
-    const url = `https://wttr.in/${encodeURIComponent(city)}?format=j1`;
-    const resp = await fetch(url);
-    const data = await resp.json();
-    const cur = data?.current_condition?.[0];
-    if (cur) {
-      const desc = cur.weatherDesc?.[0]?.value || "Clear";
-      return `🌤️ *Weather: ${city}*\n🌡️ *Temp:* ${cur.temp_C}°C\n💧 *Humidity:* ${cur.humidity}%\n☁️ *Condition:* ${desc}`;
-    }
-  } catch (_) {}
-  return `🌤️ Could not fetch weather for *${city}* right now.`;
-}
-
 function buildOwnerVCard() {
   return (
     "BEGIN:VCARD\n" +
@@ -603,59 +581,63 @@ function buildOwnerVCard() {
   );
 }
 
-function buildViralInviteText(customNote = "") {
-  const noteLine = customNote ? `✨ *${customNote}*\n\n` : "";
-  return (
-    `╭─「 🌸 *${CHANNEL_NAME}* 」\n` +
-    `│ 🏮 *${BOT_NAME} — Imperial Edition*\n` +
-    `│ 👑 *By:* ${OWNER_NAME}\n` +
-    `╰──────────────────────◉\n\n` +
-    noteLine +
-    `⚡ Pair your WhatsApp number easily, use *.menu*, *.vv*, *.pp*, *.fulldp*, *.sticker*, *.ai*, *.film* & group tools!\n\n` +
-    `🌐 *Pair & Web App:* ${WEB_APP_URL}\n` +
-    `📢 *Official Channel:* ${CHANNEL_URL}\n` +
-    `👥 *WhatsApp Group:* ${GROUP_LINK}\n\n` +
-    `🔥 *Join & share with your friends!*`
-  ).trim();
-}
-
 function buildCategoryCard(sectionKey) {
   const sec = MENU_SECTIONS.find((s) => s.id === sectionKey);
-  if (!sec) return buildStyledChannelMenuCard();
-  let out = `╭─「 🏮 *${toFancyFont(sec.title)}* 」\n`;
+  if (!sec) return buildMainMenuCaption();
+  let out = `╭─「 ✿ *${toFancyFont(sec.title)}* 」\n`;
   for (const cmdStr of sec.cmds) {
     out += `│ ❀ *${toFancyFont(cmdStr)}*\n`;
   }
-  out += `╰──────────────────────◉\nType *.menu* to view all categories.`;
+  out += `╰──────────────────────◉\nType *.menu* to return to main buttons.`;
   return out.trim();
 }
 
-function buildStyledChannelMenuCard() {
+function buildMainMenuCaption() {
   let out = `╭─「 🌸 *${toFancyFont(CHANNEL_NAME)}* 」\n`;
-  out += `│ 🏮 *${toFancyFont(BOT_NAME)}*\n`;
+  out += `│ ✨ *${toFancyFont(BOT_NAME)}*\n`;
   out += `│ 🔗 ${CHANNEL_URL}\n`;
-  out += `╰──────────────────────◉\n`;
-
-  for (const sec of MENU_SECTIONS) {
-    out += `\n╭─「 ✿ *${toFancyFont(sec.title)}* 」\n`;
-    for (const cmdStr of sec.cmds) {
-      out += `│ ❀ *${toFancyFont(cmdStr)}*\n`;
-    }
-    out += `╰──────────────────────◉`;
-  }
-
-  out += `\n╭─「 🌐 *${toFancyFont("Bot Web App")}* 」\n`;
-  out += `│ 🔗 ${WEB_APP_URL}\n`;
-  out += `╰──────────────────────◉`;
+  out += `╰──────────────────────◉\n\n`;
+  out += `Select a button or reply with a number:\n`;
+  out += `1️⃣ *Basic Commands* (.menu, .ping, .alive, .runtime, .info, .owner, .pair)\n`;
+  out += `2️⃣ *Tool Commands* (.vv, .pp, .fulldp, .sticker, .toimg, .ai, .link, .film, .quote, .calc)\n`;
+  out += `3️⃣ *Group Commands* (.promote, .demote, .tagall, .kick, .mute, .unmute, .antilink, .warn, .ginfo)\n`;
+  out += `4️⃣ *Owner & Links* (.owner)\n\n`;
+  out += `🌐 *Web App:* ${WEB_APP_URL}`;
   return out.trim();
 }
 
-async function sendMenuCard(sock, from, sectionKey = null) {
-  const menuCard = sectionKey ? buildCategoryCard(sectionKey) : buildStyledChannelMenuCard();
-  if (fs.existsSync(MENU_IMAGE)) {
-    await sendTracked(sock, from, { image: fs.readFileSync(MENU_IMAGE), caption: menuCard });
-  } else {
-    await sendTracked(sock, from, { text: menuCard });
+async function sendButtonMenu(sock, from, sectionKey = null) {
+  const caption = sectionKey ? buildCategoryCard(sectionKey) : buildMainMenuCaption();
+  const buttons = [
+    { buttonId: ".menu basic", buttonText: { displayText: "1. Basic" }, type: 1 },
+    { buttonId: ".menu tools", buttonText: { displayText: "2. Tools" }, type: 1 },
+    { buttonId: ".menu group", buttonText: { displayText: "3. Group" }, type: 1 },
+    { buttonId: ".owner", buttonText: { displayText: "4. Owner" }, type: 1 }
+  ];
+
+  const payload = fs.existsSync(MENU_IMAGE)
+    ? {
+        image: fs.readFileSync(MENU_IMAGE),
+        caption,
+        footer: BOT_NAME,
+        buttons,
+        headerType: 4
+      }
+    : {
+        text: caption,
+        footer: BOT_NAME,
+        buttons,
+        headerType: 1
+      };
+
+  try {
+    await sendTracked(sock, from, payload);
+  } catch (_) {
+    if (fs.existsSync(MENU_IMAGE)) {
+      await sendTracked(sock, from, { image: fs.readFileSync(MENU_IMAGE), caption });
+    } else {
+      await sendTracked(sock, from, { text: caption });
+    }
   }
 }
 
@@ -724,9 +706,6 @@ async function startBotSession(phoneNumber, requestPairing = false) {
   }
 
   const sessionDir = path.join(SESSIONS_ROOT, phone);
-  if (requestPairing && fs.existsSync(sessionDir)) {
-    fs.rmSync(sessionDir, { recursive: true, force: true });
-  }
   fs.mkdirSync(sessionDir, { recursive: true });
 
   const { state, saveCreds } = await useMultiFileAuthState(sessionDir);
@@ -740,7 +719,7 @@ async function startBotSession(phoneNumber, requestPairing = false) {
     version,
     auth: state,
     printQRInTerminal: false,
-    browser: Browsers.macOS("Desktop")
+    browser: Browsers.ubuntu("Chrome")
   });
 
   const record = {
@@ -767,20 +746,6 @@ async function startBotSession(phoneNumber, requestPairing = false) {
   sock.ev.on("creds.update", async () => {
     await saveCreds();
     await saveSessionToFirestore(phone);
-  });
-
-  sock.ev.on("group-participants.update", async (ev) => {
-    if (record.enabled === false) return;
-    if (!dbState.welcomeEnabled) return;
-    if (ev?.action !== "add" || !Array.isArray(ev?.participants) || !ev.id) return;
-    for (const memberJid of ev.participants) {
-      try {
-        await sendTracked(sock, ev.id, {
-          text: `🌸 Welcome @${memberJid.split("@")[0]} to the group!\n✨ Powered by *${BOT_NAME}*\n📢 Channel: ${CHANNEL_URL}`,
-          mentions: [memberJid]
-        });
-      } catch (_) {}
-    }
   });
 
   sock.ev.on("connection.update", async (update) => {
@@ -847,7 +812,7 @@ async function startBotSession(phoneNumber, requestPairing = false) {
         updatedAt: Date.now()
       };
       saveState(dbState);
-      await delay(5000);
+      await delay(3000);
       if (record.enabled !== false && activeSessions.get(phone)?.sock === sock) {
         startBotSession(phone, false).catch(() => {});
       }
@@ -882,12 +847,23 @@ async function startBotSession(phoneNumber, requestPairing = false) {
     const isFromLinkedAccount = Boolean(msg.key?.fromMe);
     const senderDigits = extractPhoneFromJid(msg.key?.participant || msg.key?.remoteJid || "");
 
-    const text = getTextFromMessage(msg);
+    const rawText = getTextFromMessage(msg);
     if (!from) return;
 
-    if (text) {
-      const removedByAntiLink = await handleAntiLinkInGroup(sock, msg, from, text, isFromLinkedAccount, senderDigits);
+    if (rawText) {
+      const removedByAntiLink = await handleAntiLinkInGroup(sock, msg, from, rawText, isFromLinkedAccount, senderDigits);
       if (removedByAntiLink) return;
+    }
+
+    let text = rawText;
+    if (!text.startsWith(".") && ["1", "2", "3", "4"].includes(text)) {
+      const quickMap = {
+        "1": ".menu basic",
+        "2": ".menu tools",
+        "3": ".menu group",
+        "4": ".owner"
+      };
+      text = quickMap[text];
     }
 
     if (!text || !text.startsWith(".")) return;
@@ -900,9 +876,9 @@ async function startBotSession(phoneNumber, requestPairing = false) {
       if (cmd === "menu") {
         const sub = argText.toLowerCase();
         if (["basic", "tools", "group"].includes(sub)) {
-          await sendMenuCard(sock, from, sub);
+          await sendButtonMenu(sock, from, sub);
         } else {
-          await sendMenuCard(sock, from, null);
+          await sendButtonMenu(sock, from, null);
         }
       } else if (cmd === "alive" || cmd === "runtime") {
         await sendTracked(sock, from, {
@@ -915,13 +891,6 @@ async function startBotSession(phoneNumber, requestPairing = false) {
       } else if (cmd === "ping") {
         const start = Date.now();
         await sendTracked(sock, from, { text: `🏓 Pong! *${Date.now() - start}ms*` });
-      } else if (cmd === "share" || cmd === "promotechannel" || cmd === "invite") {
-        const inviteCap = buildViralInviteText(argText);
-        if (fs.existsSync(MENU_IMAGE)) {
-          await sendTracked(sock, from, { image: fs.readFileSync(MENU_IMAGE), caption: inviteCap });
-        } else {
-          await sendTracked(sock, from, { text: inviteCap });
-        }
       } else if (cmd === "pair") {
         const targetPhone = cleanPhone(argText);
         if (!targetPhone || targetPhone.length < 8) {
@@ -988,12 +957,10 @@ async function startBotSession(phoneNumber, requestPairing = false) {
           await sendTracked(sock, from, { text: "❌ Could not download photo." });
           return;
         }
-        const processedBuffer = sharpLib
-          ? await sharpLib(rawBuffer)
-              .resize(800, 800, { fit: "inside", withoutEnlargement: true })
-              .jpeg({ quality: 92 })
-              .toBuffer()
-          : rawBuffer;
+        const processedBuffer = await sharp(rawBuffer)
+          .resize(800, 800, { fit: "inside", withoutEnlargement: true })
+          .jpeg({ quality: 92 })
+          .toBuffer();
 
         const rawJid = sock.user?.id || "";
         const botDigits = rawJid.split(":")[0].split("@")[0].replace(/\D/g, "");
@@ -1011,12 +978,10 @@ async function startBotSession(phoneNumber, requestPairing = false) {
           return;
         }
         const rawBuffer = await downloadMediaBuffer(imgObj, "image");
-        const stickerBuffer = sharpLib
-          ? await sharpLib(rawBuffer)
-              .resize(512, 512, { fit: "contain", background: { r: 0, g: 0, b: 0, alpha: 0 } })
-              .webp({ quality: 85 })
-              .toBuffer()
-          : rawBuffer;
+        const stickerBuffer = await sharp(rawBuffer)
+          .resize(512, 512, { fit: "contain", background: { r: 0, g: 0, b: 0, alpha: 0 } })
+          .webp({ quality: 85 })
+          .toBuffer();
         await sendTracked(sock, from, { sticker: stickerBuffer });
       } else if (cmd === "toimg") {
         const stkObj = getTargetStickerObject(msg);
@@ -1025,7 +990,7 @@ async function startBotSession(phoneNumber, requestPairing = false) {
           return;
         }
         const rawWebp = await downloadMediaBuffer(stkObj, "sticker");
-        const pngBuf = sharpLib ? await sharpLib(rawWebp).png().toBuffer() : rawWebp;
+        const pngBuf = await sharp(rawWebp).png().toBuffer();
         await sendTracked(sock, from, { image: pngBuf, caption: "🖼️ Sticker to Image" });
       } else if (cmd === "ai") {
         if (!argText) {
@@ -1059,7 +1024,7 @@ async function startBotSession(phoneNumber, requestPairing = false) {
         const quotes = [
           "✨ Consistency turns small daily steps into big results.",
           "🌸 Calm mind, clear focus, steady progress.",
-          "🏮 Build with elegance, share with purpose."
+          "🚀 Build, test, refine, and keep moving forward."
         ];
         const picked = quotes[Math.floor(Math.random() * quotes.length)];
         await sendTracked(sock, from, { text: `💬 ${picked}` });
@@ -1070,11 +1035,6 @@ async function startBotSession(phoneNumber, requestPairing = false) {
           return;
         }
         await sendTracked(sock, from, { text: `🧮 *${argText}* = *${val}*` });
-      } else if (cmd === "time") {
-        await sendTracked(sock, from, { text: `🕒 *Sri Lanka Time:*\n${formatSriLankaTime()}` });
-      } else if (cmd === "weather") {
-        const summary = await fetchWeatherSummary(argText || "Colombo");
-        await sendTracked(sock, from, { text: summary });
       } else if (cmd === "promote" || cmd === "demote") {
         if (!from.endsWith("@g.us")) {
           await sendTracked(sock, from, { text: "Groups only." });
@@ -1126,15 +1086,6 @@ async function startBotSession(phoneNumber, requestPairing = false) {
         await sendTracked(sock, from, {
           text: `🛡️ *Anti-Link* is now *${dbState.antiLinkEnabled ? "ON" : "OFF"}*.`
         });
-      } else if (cmd === "welcome") {
-        const mode = argText.toLowerCase();
-        if (mode === "on") dbState.welcomeEnabled = true;
-        else if (mode === "off") dbState.welcomeEnabled = false;
-        else dbState.welcomeEnabled = !dbState.welcomeEnabled;
-        saveState(dbState);
-        await sendTracked(sock, from, {
-          text: `🌸 *Group Welcome* is now *${dbState.welcomeEnabled ? "ON" : "OFF"}*.`
-        });
       } else if (cmd === "warn") {
         if (!from.endsWith("@g.us")) {
           await sendTracked(sock, from, { text: "Groups only." });
@@ -1174,24 +1125,13 @@ async function startBotSession(phoneNumber, requestPairing = false) {
   });
 
   if (requestPairing && !sock.authState.creds.registered) {
-    for (let attempt = 1; attempt <= 6; attempt++) {
-      await delay(1500);
-      try {
-        const rawCode = await sock.requestPairingCode(phone);
-        if (rawCode) {
-          const formattedCode = rawCode.match(/.{1,4}/g)?.join("-") || rawCode;
-          record.pairingCode = formattedCode;
-          record.status = "pairing";
-          record.lastReason = "Enter code in WhatsApp Linked Devices";
-          record.updatedAt = Date.now();
-          break;
-        }
-      } catch (pairErr) {
-        if (attempt === 6) {
-          throw new Error(pairErr?.message || "WhatsApp pairing code request rejected");
-        }
-      }
-    }
+    await delay(2000);
+    const rawCode = await sock.requestPairingCode(phone);
+    const formattedCode = rawCode?.match(/.{1,4}/g)?.join("-") || rawCode;
+    record.pairingCode = formattedCode;
+    record.status = "pairing";
+    record.lastReason = "Enter code in WhatsApp Linked Devices";
+    record.updatedAt = Date.now();
   }
 
   return record;
@@ -1251,11 +1191,8 @@ app.delete("/api/session/:phone", async (req, res) => {
 app.post("/api/pair", async (req, res) => {
   try {
     const phone = cleanPhone(req.body?.phone || req.body?.number);
-    if (!phone || phone.length < 8) return res.status(400).json({ ok: false, error: "Invalid phone number" });
+    if (!phone || phone.length < 8) return res.status(400).json({ ok: false, error: "Invalid phone" });
     const rec = await startBotSession(phone, true);
-    if (!rec.pairingCode) {
-      return res.status(500).json({ ok: false, error: "Pairing code could not be generated. Try again." });
-    }
     res.json({
       ok: true,
       phone: rec.phone,
@@ -1276,11 +1213,6 @@ app.listen(PORT, "0.0.0.0", async () => {
   const allSaved = Array.from(new Set([...restored, ...diskPhones].map(cleanPhone).filter(Boolean)));
   for (const ph of allSaved) {
     console.log(`Restoring & starting saved session: ${ph}`);
-    try {
-      await startBotSession(ph, false);
-    } catch (e) {
-      console.error(`Restore start failed (${ph}):`, e.message);
-    }
-    await delay(3500);
+    startBotSession(ph, false).catch((e) => console.error(`Restore start failed (${ph}):`, e.message));
   }
 });
