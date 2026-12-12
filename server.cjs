@@ -847,7 +847,7 @@ async function startBotSession(phoneNumber, requestPairing = false) {
         updatedAt: Date.now()
       };
       saveState(dbState);
-      await delay(3000);
+      await delay(5000);
       if (record.enabled !== false && activeSessions.get(phone)?.sock === sock) {
         startBotSession(phone, false).catch(() => {});
       }
@@ -1276,6 +1276,11 @@ app.listen(PORT, "0.0.0.0", async () => {
   const allSaved = Array.from(new Set([...restored, ...diskPhones].map(cleanPhone).filter(Boolean)));
   for (const ph of allSaved) {
     console.log(`Restoring & starting saved session: ${ph}`);
-    startBotSession(ph, false).catch((e) => console.error(`Restore start failed (${ph}):`, e.message));
+    try {
+      await startBotSession(ph, false);
+    } catch (e) {
+      console.error(`Restore start failed (${ph}):`, e.message);
+    }
+    await delay(3500);
   }
 });
