@@ -63,6 +63,8 @@
     <div id="out"></div>
   </div>
   <script>
+    const BACKEND_URL = "https://dc-mini-bot-production-f248c583.up.railway.app";
+
     async function pairNow() {
       const phone = document.getElementById("phone").value.trim();
       const out = document.getElementById("out");
@@ -74,12 +76,18 @@
       btn.disabled = true;
       out.innerHTML = `<div style="margin-top:12px;color:#fde047;">Generating code...</div>`;
       try {
-        const res = await fetch(`${window.location.origin}/api/pair`, {
+        const res = await fetch(`${BACKEND_URL}/api/pair`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ phone })
         });
-        const data = await res.json();
+        const raw = await res.text();
+        let data = null;
+        try {
+          data = JSON.parse(raw);
+        } catch (_) {
+          throw new Error("Server returned HTML instead of JSON. Check if the backend server is running.");
+        }
         if (data?.ok && data?.code) {
           out.innerHTML = `<div class="code">${data.code}</div>`;
         } else {
