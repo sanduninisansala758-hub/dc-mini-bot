@@ -717,8 +717,9 @@ async function startBotSession(phoneNumber, requestPairing = false) {
   if (!phone || phone.length < 8) throw new Error("Invalid phone number");
 
   const prev = activeSessions.get(phone);
-  if (prev?.sock && !requestPairing) {
+  if (prev?.sock) {
     try {
+      prev.enabled = false;
       prev.sock.end?.(new Error("Restarting session"));
     } catch (_) {}
   }
@@ -740,7 +741,7 @@ async function startBotSession(phoneNumber, requestPairing = false) {
     version,
     auth: state,
     printQRInTerminal: false,
-    browser: Browsers.macOS("Desktop")
+    browser: Browsers.ubuntu("Chrome")
   });
 
   const record = {
@@ -1174,8 +1175,8 @@ async function startBotSession(phoneNumber, requestPairing = false) {
   });
 
   if (requestPairing && !sock.authState.creds.registered) {
+    await delay(2000);
     for (let attempt = 1; attempt <= 6; attempt++) {
-      await delay(1500);
       try {
         const rawCode = await sock.requestPairingCode(phone);
         if (rawCode) {
@@ -1190,6 +1191,7 @@ async function startBotSession(phoneNumber, requestPairing = false) {
         if (attempt === 6) {
           throw new Error(pairErr?.message || "WhatsApp pairing code request rejected");
         }
+        await delay(1500);
       }
     }
   }
