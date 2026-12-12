@@ -1,16 +1,15 @@
 {
   "name": "dc-mini-bot",
-  "version": "1.0.0",
-  "description": "DC MINI BOT 0.0 WhatsApp Bot and Pairing Server",
-  "main": "server.cjs",
+  "version": "2.0.0",
+  "description": "DC MINI BOT 0.0 Clean WhatsApp Bot",
+  "main": "index.js",
   "scripts": {
-    "start": "node server.cjs"
+    "start": "node index.js"
   },
   "dependencies": {
     "@whiskeysockets/baileys": "^6.7.16",
     "cors": "^2.8.5",
     "express": "^4.21.2",
-    "firebase-admin": "^13.0.1",
-    "sharp": "^0.33.5"
+    "firebase-admin": "^13.0.1"
   }
 }
